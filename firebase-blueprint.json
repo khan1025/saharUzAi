@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "type": "object",
+      "description": "Store inventory product item with master pricing, barcode, stock quantity, and branch allocations",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "barcode": { "type": "string" },
+        "price": { "type": "number" },
+        "cost_price": { "type": "number" },
+        "stock_quantity": { "type": "number" },
+        "category_id": { "type": "string" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["id", "name", "price"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "type": "object",
+      "description": "Operational retail/warehouse branch unit",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "warehouse_id": { "type": "string" },
+        "is_active": { "type": "boolean" },
+        "updated_at": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "BranchWarehouse": {
+      "title": "BranchWarehouse",
+      "type": "object",
+      "description": "Warehouse bound strictly to a branch",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "is_primary": { "type": "boolean" },
+        "is_active": { "type": "boolean" }
+      },
+      "required": ["id", "branch_id", "name"]
+    },
+    "BranchInventory": {
+      "title": "BranchInventory",
+      "type": "object",
+      "description": "Per-branch and per-warehouse stock, reservation, and branch-specific pricing",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "warehouse_id": { "type": "string" },
+        "product_id": { "type": "string" },
+        "quantity": { "type": "number" },
+        "reserved_quantity": { "type": "number" },
+        "available_quantity": { "type": "number" },
+        "sale_price": { "type": "number" },
+        "cost_price": { "type": "number" }
+      },
+      "required": ["id", "branch_id", "product_id", "quantity"]
+    },
+    "CashRegister": {
+      "title": "CashRegister",
+      "type": "object",
+      "description": "POS cash register terminal bound to a specific branch",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "status": { "type": "string" },
+        "is_active": { "type": "boolean" }
+      },
+      "required": ["id", "branch_id", "name"]
+    },
+    "PosEmployee": {
+      "title": "PosEmployee",
+      "type": "object",
+      "description": "POS staff account with branch and register permissions",
+      "properties": {
+        "employee_id": { "type": "string" },
+        "full_name": { "type": "string" },
+        "role": { "type": "string" },
+        "assigned_branch_ids": { "type": "array" },
+        "status": { "type": "string" }
+      },
+      "required": ["employee_id", "full_name", "role"]
+    },
+    "HardwareDevice": {
+      "title": "HardwareDevice",
+      "type": "object",
+      "description": "Branch & cash register hardware peripheral configuration",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "register_id": { "type": "string" },
+        "category": { "type": "string" },
+        "transport": { "type": "string" },
+        "status": { "type": "string" },
+        "maturity": { "type": "string" }
+      },
+      "required": ["id", "branch_id", "category", "transport"]
+    },
+    "HardwareCommandJob": {
+      "title": "HardwareCommandJob",
+      "type": "object",
+      "description": "Queued hardware command job routed to branch/register local agent",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "register_id": { "type": "string" },
+        "device_id": { "type": "string" },
+        "command": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "branch_id", "device_id", "command", "status"]
+    },
+    "PaymentTerminalTransaction": {
+      "title": "PaymentTerminalTransaction",
+      "type": "object",
+      "description": "Sanitized bank terminal transaction record (strictly zero PAN/CVV/Track2)",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "register_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" },
+        "idempotency_key": { "type": "string" }
+      },
+      "required": ["id", "branch_id", "provider_id", "amount", "status", "idempotency_key"]
+    },
+    "InboundReceipt": {
+      "title": "InboundReceipt",
+      "type": "object",
+      "description": "Supplier inbound nakladnoy invoice receipt bound to branch & warehouse",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "warehouse_id": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "totalCostAmount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "receiptNumber"]
+    },
+    "ProductBatch": {
+      "title": "ProductBatch",
+      "type": "object",
+      "description": "Inventory product batch with expiration date and purchase cost",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "productId": { "type": "string" },
+        "quantity": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "expiryDate": { "type": "string" }
+      },
+      "required": ["id", "productId"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "type": "object",
+      "description": "Warehouse stock balance changes",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "warehouse_id": { "type": "string" },
+        "productId": { "type": "string" },
+        "quantity": { "type": "number" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "productId"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "type": "object",
+      "description": "Customer profile and loyalty status",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "telegram_user_id": { "type": "string" }
+      },
+      "required": ["id"]
+    },
+    "Courier": {
+      "title": "Courier",
+      "type": "object",
+      "description": "Delivery courier assigned to specific branches",
+      "properties": {
+        "id": { "type": "string" },
+        "fullName": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "assigned_branch_ids": { "type": "array" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "fullName"]
+    },
+    "Order": {
+      "title": "Order",
+      "type": "object",
+      "description": "Customer order bound to branch with line items, total, and status",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "status": { "type": "string" },
+        "total": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "status"]
+    },
+    "CashRegisterReport": {
+      "title": "CashRegisterReport",
+      "type": "object",
+      "description": "Daily cash register shift totals and audit trail",
+      "properties": {
+        "id": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "register_id": { "type": "string" },
+        "business_date": { "type": "string" },
+        "total_sales": { "type": "number" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "business_date"]
+    },
+    "DailyClosing": {
+      "title": "DailyClosing",
+      "type": "object",
+      "description": "End-of-day financial close and discrepancies",
+      "properties": {
+        "date": { "type": "string" },
+        "branch_id": { "type": "string" },
+        "actualCash": { "type": "number" },
+        "cashierName": { "type": "string" }
+      },
+      "required": ["date"]
+    },
+    "BranchReconciliationItem": {
+      "title": "BranchReconciliationItem",
+      "type": "object",
+      "description": "Legacy record without deterministic branch requiring admin review",
+      "properties": {
+        "id": { "type": "string" },
+        "entity_type": { "type": "string" },
+        "entity_id": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "entity_type", "entity_id", "status"]
+    },
+    "DatabaseMigrationRecord": {
+      "title": "DatabaseMigrationRecord",
+      "type": "object",
+      "description": "Versioned enterprise migration audit record",
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "string" },
+        "status": { "type": "string" },
+        "applied_by": { "type": "string" }
+      },
+      "required": ["id", "version", "status"]
+    },
+    "SystemSnapshot": {
+      "title": "SystemSnapshot",
+      "type": "object",
+      "description": "Durable point-in-time full database snapshot for cold-start recovery",
+      "properties": {
+        "updatedAt": { "type": "string" },
+        "recordsCount": { "type": "string" },
+        "data": { "type": "string" }
+      },
+      "required": ["updatedAt", "data"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Master products collection"
+    },
+    "/branches/{branchId}": {
+      "schema": "Branch",
+      "description": "Operational branches"
+    },
+    "/warehouses/{warehouseId}": {
+      "schema": "BranchWarehouse",
+      "description": "Branch-scoped warehouses"
+    },
+    "/branch_inventory/{inventoryId}": {
+      "schema": "BranchInventory",
+      "description": "Per-branch inventory & branch pricing"
+    },
+    "/cash_registers/{registerId}": {
+      "schema": "CashRegister",
+      "description": "Branch cash registers"
+    },
+    "/pos_employees/{employeeId}": {
+      "schema": "PosEmployee",
+      "description": "POS employee accounts and permissions"
+    },
+    "/hardware_devices/{deviceId}": {
+      "schema": "HardwareDevice",
+      "description": "Branch hardware device definitions"
+    },
+    "/hardware_command_queue/{jobId}": {
+      "schema": "HardwareCommandJob",
+      "description": "Queued local agent hardware jobs"
+    },
+    "/payment_terminal_transactions/{txId}": {
+      "schema": "PaymentTerminalTransaction",
+      "description": "Bank terminal transaction ledger (no sensitive card data)"
+    },
+    "/inbound_receipts/{receiptId}": {
+      "schema": "InboundReceipt",
+      "description": "Inbound supplier receipts"
+    },
+    "/product_batches/{batchId}": {
+      "schema": "ProductBatch",
+      "description": "Warehouse product batches"
+    },
+    "/stock_movements/{movementId}": {
+      "schema": "StockMovement",
+      "description": "Warehouse movements audit log"
+    },
+    "/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Customer records"
+    },
+    "/couriers/{courierId}": {
+      "schema": "Courier",
+      "description": "Delivery couriers"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer orders"
+    },
+    "/cash_register_reports/{reportId}": {
+      "schema": "CashRegisterReport",
+      "description": "Cash register shift reports"
+    },
+    "/daily_closings/{date}": {
+      "schema": "DailyClosing",
+      "description": "Daily cash drawer closings"
+    },
+    "/branch_reconciliation_items/{itemId}": {
+      "schema": "BranchReconciliationItem",
+      "description": "Ambiguous legacy records awaiting review"
+    },
+    "/db_migrations/{migrationId}": {
+      "schema": "DatabaseMigrationRecord",
+      "description": "Database schema migration history"
+    },
+    "/sahar_system/{docId}": {
+      "schema": "SystemSnapshot",
+      "description": "System state snapshots and recovery anchors"
+    }
+  }
+}

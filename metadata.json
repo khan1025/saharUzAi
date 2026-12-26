@@ -1,0 +1,6 @@
+{
+  "name": "SAHAR.UZ - Sahardan arzon narxlar!",
+  "description": "SAHAR.UZ – Oziq-ovqat va xo'jalik mahsulotlarini tezkor yetkazib berish xizmati. Sahardan arzon narxlar!",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

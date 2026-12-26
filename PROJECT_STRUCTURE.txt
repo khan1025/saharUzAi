@@ -1,0 +1,1004 @@
+# SAHAR.UZ Complete Exported Project Structure
+# Total exported files: 868
+# Excluded: node_modules/, dist/, build/, bin/, .git/, .aistudio/, data/, backups/, uploads/, centralDbFallback.json, public/assets/aistudio/, real secrets, *.zip
+
+Sahar-uz-Full-Project/
+├── exports/
+│   ├── docs/
+│   │   ├── API-ENDPOINTS.md
+│   │   ├── BACKUP-RESTORE.md
+│   │   ├── DATABASE-SCHEMA.md
+│   │   ├── DEPLOYMENT.md
+│   │   ├── ENVIRONMENT-VARS.md
+│   │   ├── MISSING-COMPONENTS.md
+│   │   ├── PROJECT-INVENTORY.md
+│   │   └── SECURITY-AUDIT.md
+│   ├── archive-manifest.json
+│   ├── README.md
+│   └── SHA256SUMS.txt
+├── ios-native-bridge/
+│   ├── Info.plist
+│   ├── README.md
+│   ├── SaharPrinterBridge.swift
+│   ├── ViewController.swift
+│   └── XprinterSDKBridge.swift
+├── nginx/
+│   └── sahar.uz.conf
+├── public/
+│   ├── assets/
+│   │   └── sounds/
+│   │       ├── sahar-new-order.mp3
+│   │       ├── sahar-new-order.ogg
+│   │       └── sahar-new-order.wav
+│   ├── sahar-print-bridge.js
+│   └── telegram-web-app.js
+├── sahar-ai-2/
+│   ├── apps/
+│   │   └── web/
+│   │       ├── src/
+│   │       │   ├── components/
+│   │       │   │   ├── AgentControlCenter.tsx
+│   │       │   │   ├── ApprovalInbox.tsx
+│   │       │   │   ├── ChatWorkspace.tsx
+│   │       │   │   ├── EnterpriseAnalyticsCenter.tsx
+│   │       │   │   ├── EvaluationCenter.tsx
+│   │       │   │   ├── KnowledgeBaseCenter.tsx
+│   │       │   │   ├── MarketplaceCenter.tsx
+│   │       │   │   ├── McpControlCenter.tsx
+│   │       │   │   ├── MemoryCenter.tsx
+│   │       │   │   ├── ProvidersControlCenter.tsx
+│   │       │   │   ├── RagWorkspace.tsx
+│   │       │   │   └── WorkflowStudio.tsx
+│   │       │   ├── context/
+│   │       │   │   └── AuthContext.tsx
+│   │       │   ├── i18n/
+│   │       │   │   └── translations.ts
+│   │       │   ├── lib/
+│   │       │   │   └── firebase.ts
+│   │       │   ├── App.tsx
+│   │       │   ├── index.css
+│   │       │   ├── main.tsx
+│   │       │   └── vite-env.d.ts
+│   │       ├── index.html
+│   │       ├── package.json
+│   │       ├── tsconfig.json
+│   │       └── vite.config.ts
+│   ├── docs/
+│   │   ├── operations/
+│   │   │   └── EVENT_RETENTION_POLICY.md
+│   │   ├── phase4/
+│   │   │   └── PHASE4_ARCHITECTURE.md
+│   │   ├── phase5/
+│   │   │   └── PHASE5_ARCHITECTURE.md
+│   │   ├── phase6/
+│   │   │   ├── PHASE0_5_INTEGRATION_AUDIT.md
+│   │   │   ├── PHASE6_0_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_1_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_2_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_3_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_4_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_5_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_6_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_7_IMPLEMENTATION_REPORT.md
+│   │   │   ├── PHASE6_ACCEPTANCE_CRITERIA.md
+│   │   │   ├── PHASE6_API_CONTRACTS.md
+│   │   │   ├── PHASE6_ARCHITECTURE.md
+│   │   │   ├── PHASE6_DATABASE_DESIGN.md
+│   │   │   ├── PHASE6_FINAL_INTEGRATION_AUDIT.md
+│   │   │   ├── PHASE6_FINAL_REMEDIATION_REPORT.md
+│   │   │   ├── PHASE6_IMPLEMENTATION_ROADMAP.md
+│   │   │   ├── PHASE6_INTEGRATION_MAP.md
+│   │   │   ├── PHASE6_LIVE_ACCEPTANCE_TEST_PLAN.md
+│   │   │   ├── PHASE6_MIGRATION_ROLLOUT_PLAN.md
+│   │   │   ├── PHASE6_MODULE_SPECIFICATIONS.md
+│   │   │   ├── PHASE6_PRE_PROVISIONING_ACCEPTANCE_MATRIX.md
+│   │   │   ├── PHASE6_PRE_PROVISIONING_DRIFT_REMEDIATION_PLAN.md
+│   │   │   ├── PHASE6_SECURITY_MODEL.md
+│   │   │   ├── PHASE6_STAGING_ARCHITECTURE.md
+│   │   │   ├── PHASE6_STAGING_COST_ESTIMATE.md
+│   │   │   ├── PHASE6_STAGING_OPERATIONS_RUNBOOK.md
+│   │   │   ├── PHASE6_STAGING_READINESS_CHECKLIST.md
+│   │   │   ├── PHASE6_STAGING_READINESS_REPORT.md
+│   │   │   └── PRE_PHASE6_FINAL_GATE.md
+│   │   ├── staging/
+│   │   │   ├── COST_CONTROLS_AND_OPERATIONS.md
+│   │   │   ├── DATABASE_MIGRATION_BACKUP_RECOVERY.md
+│   │   │   ├── DEPLOYMENT_AND_ENV_RUNBOOK.md
+│   │   │   ├── PHASE3_FINAL_ACCEPTANCE_PREPARATION.md
+│   │   │   └── PHASE3_LIVE_ACCEPTANCE_CHECKLIST.md
+│   │   ├── IMPLEMENTATION_PLAN.md
+│   │   ├── PHASE_0_ARCHITECTURE.md
+│   │   ├── PHASE_0_ISOLATION_AUDIT.md
+│   │   └── PHASE_0_SAHAR_UZ_INTEGRATION_GAPS.md
+│   ├── infra/
+│   │   ├── cloudrun/
+│   │   │   ├── service.staging.yaml
+│   │   │   └── service.yaml
+│   │   ├── db/
+│   │   │   └── init.sql
+│   │   └── terraform/
+│   │       ├── .gitignore
+│   │       ├── apis.tf
+│   │       ├── budget.tf
+│   │       ├── clamav.tf
+│   │       ├── cloudrun.tf
+│   │       ├── cloudrun_migrate_job.tf
+│   │       ├── data.tf
+│   │       ├── firebase.tf
+│   │       ├── iam.tf
+│   │       ├── network.tf
+│   │       ├── outputs.tf
+│   │       ├── secrets.tf
+│   │       ├── storage.tf
+│   │       ├── terraform.tfvars.example
+│   │       ├── variables.tf
+│   │       └── versions.tf
+│   ├── packages/
+│   │   └── contracts/
+│   │       ├── src/
+│   │       │   ├── index.ts
+│   │       │   ├── phase1.ts
+│   │       │   ├── phase2.ts
+│   │       │   ├── phase3.ts
+│   │       │   ├── phase4.ts
+│   │       │   ├── phase5.ts
+│   │       │   └── phase6.ts
+│   │       ├── package.json
+│   │       └── tsconfig.json
+│   ├── scripts/
+│   │   └── staging/
+│   │       ├── check-security-isolation.mjs
+│   │       ├── live-health-check.sh
+│   │       ├── validate-env.mjs
+│   │       └── validate-terraform-static.mjs
+│   ├── services/
+│   │   └── api/
+│   │       ├── src/
+│   │       │   ├── config/
+│   │       │   │   └── env.ts
+│   │       │   ├── db/
+│   │       │   │   ├── migrations/
+│   │       │   │   │   ├── 0000_phase1_init.sql
+│   │       │   │   │   ├── 0001_phase2_providers.sql
+│   │       │   │   │   ├── 0002_phase3_conversations_memory.sql
+│   │       │   │   │   ├── 0003_phase3_security_remediation.sql
+│   │       │   │   │   ├── 0004_phase4_mcp_engine.sql
+│   │       │   │   │   ├── 0005_phase5_agent_engine.sql
+│   │       │   │   │   ├── 0006_phase5_integration_remediation.sql
+│   │       │   │   │   ├── 0007_phase6_hitl_workspace.sql
+│   │       │   │   │   ├── 0008_phase6_knowledge_engine.sql
+│   │       │   │   │   ├── 0009_phase6_rag_v2.sql
+│   │       │   │   │   ├── 0010_phase6_evaluations.sql
+│   │       │   │   │   ├── 0011_phase6_workflows.sql
+│   │       │   │   │   ├── 0012_phase6_marketplace.sql
+│   │       │   │   │   └── 0013_phase6_remediation_usage_tenant.sql
+│   │       │   │   ├── index.ts
+│   │       │   │   ├── migrate.ts
+│   │       │   │   └── schema.ts
+│   │       │   ├── lib/
+│   │       │   │   ├── audit.ts
+│   │       │   │   ├── canonicalJson.ts
+│   │       │   │   ├── errors.ts
+│   │       │   │   ├── logger.ts
+│   │       │   │   ├── redis.ts
+│   │       │   │   └── urlGuard.ts
+│   │       │   ├── middleware/
+│   │       │   │   ├── auth.ts
+│   │       │   │   ├── rateLimit.ts
+│   │       │   │   ├── requestContext.ts
+│   │       │   │   └── validate.ts
+│   │       │   ├── routes/
+│   │       │   │   ├── admin.ts
+│   │       │   │   ├── agents.ts
+│   │       │   │   ├── analytics.ts
+│   │       │   │   ├── approvals.ts
+│   │       │   │   ├── attachments.ts
+│   │       │   │   ├── auth.ts
+│   │       │   │   ├── chat.ts
+│   │       │   │   ├── conversations.ts
+│   │       │   │   ├── evaluations.ts
+│   │       │   │   ├── health.ts
+│   │       │   │   ├── knowledge.ts
+│   │       │   │   ├── marketplace.ts
+│   │       │   │   ├── mcp.ts
+│   │       │   │   ├── memories.ts
+│   │       │   │   ├── providers.ts
+│   │       │   │   ├── rag.ts
+│   │       │   │   └── workflows.ts
+│   │       │   ├── services/
+│   │       │   │   ├── agents/
+│   │       │   │   │   ├── approvals.ts
+│   │       │   │   │   ├── audit.ts
+│   │       │   │   │   ├── budgets.ts
+│   │       │   │   │   ├── checkpoints.ts
+│   │       │   │   │   ├── coordination.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── memoryBridge.ts
+│   │       │   │   │   ├── modelCaller.ts
+│   │       │   │   │   ├── orchestrator.ts
+│   │       │   │   │   ├── planner.ts
+│   │       │   │   │   ├── registry.ts
+│   │       │   │   │   ├── resilience.ts
+│   │       │   │   │   ├── runtime.ts
+│   │       │   │   │   ├── scheduler.ts
+│   │       │   │   │   └── toolBridge.ts
+│   │       │   │   ├── analytics/
+│   │       │   │   │   ├── analyticsService.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   └── stats.ts
+│   │       │   │   ├── approvals/
+│   │       │   │   │   ├── escalationService.ts
+│   │       │   │   │   ├── idempotencyStore.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   └── workspaceService.ts
+│   │       │   │   ├── context/
+│   │       │   │   │   └── contextManager.ts
+│   │       │   │   ├── conversations/
+│   │       │   │   │   └── conversationService.ts
+│   │       │   │   ├── evaluations/
+│   │       │   │   │   ├── comparator.ts
+│   │       │   │   │   ├── datasets.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── judge.ts
+│   │       │   │   │   ├── metrics.ts
+│   │       │   │   │   ├── runner.ts
+│   │       │   │   │   └── store.ts
+│   │       │   │   ├── knowledge/
+│   │       │   │   │   ├── audit.ts
+│   │       │   │   │   ├── chunker.ts
+│   │       │   │   │   ├── documentService.ts
+│   │       │   │   │   ├── idempotency.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── ingestionWorker.ts
+│   │       │   │   │   ├── injectionScanner.ts
+│   │       │   │   │   ├── kbRegistry.ts
+│   │       │   │   │   ├── parser.ts
+│   │       │   │   │   └── store.ts
+│   │       │   │   ├── marketplace/
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── securityScanner.ts
+│   │       │   │   │   ├── service.ts
+│   │       │   │   │   └── store.ts
+│   │       │   │   ├── mcp/
+│   │       │   │   │   ├── audit.ts
+│   │       │   │   │   ├── clientManager.ts
+│   │       │   │   │   ├── contextBridge.ts
+│   │       │   │   │   ├── credentials.ts
+│   │       │   │   │   ├── executor.ts
+│   │       │   │   │   ├── healthMonitor.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── permissions.ts
+│   │       │   │   │   ├── rateLimiter.ts
+│   │       │   │   │   ├── runtime.ts
+│   │       │   │   │   ├── serverRegistry.ts
+│   │       │   │   │   ├── toolRegistry.ts
+│   │       │   │   │   └── transports.ts
+│   │       │   │   ├── memory/
+│   │       │   │   │   ├── embeddingProvider.ts
+│   │       │   │   │   └── memoryService.ts
+│   │       │   │   ├── providers/
+│   │       │   │   │   ├── adapters/
+│   │       │   │   │   │   ├── anthropicAdapter.ts
+│   │       │   │   │   │   ├── customHttpAdapter.ts
+│   │       │   │   │   │   ├── customOpenAiAdapter.ts
+│   │       │   │   │   │   ├── deepseekAdapter.ts
+│   │       │   │   │   │   ├── geminiAdapter.ts
+│   │       │   │   │   │   ├── groqAdapter.ts
+│   │       │   │   │   │   ├── openaiAdapter.ts
+│   │       │   │   │   │   ├── openAiCompatibleAdapter.ts
+│   │       │   │   │   │   └── openrouterAdapter.ts
+│   │       │   │   │   ├── registry.ts
+│   │       │   │   │   └── types.ts
+│   │       │   │   ├── rag/
+│   │       │   │   │   ├── contextAssembler.ts
+│   │       │   │   │   ├── groundedGenerator.ts
+│   │       │   │   │   ├── hybridRetriever.ts
+│   │       │   │   │   ├── index.ts
+│   │       │   │   │   ├── queryPlanner.ts
+│   │       │   │   │   ├── ragService.ts
+│   │       │   │   │   ├── reranker.ts
+│   │       │   │   │   └── telemetry.ts
+│   │       │   │   ├── router/
+│   │       │   │   │   ├── circuitBreaker.ts
+│   │       │   │   │   └── modelRouter.ts
+│   │       │   │   ├── storage/
+│   │       │   │   │   └── objectStorage.ts
+│   │       │   │   ├── usage/
+│   │       │   │   │   └── usageTracker.ts
+│   │       │   │   ├── vault/
+│   │       │   │   │   ├── kmsProvider.ts
+│   │       │   │   │   └── secretVault.ts
+│   │       │   │   └── workflows/
+│   │       │   │       ├── conditionEval.ts
+│   │       │   │       ├── dryRun.ts
+│   │       │   │       ├── executor.ts
+│   │       │   │       ├── index.ts
+│   │       │   │       ├── nodeCatalog.ts
+│   │       │   │       ├── registry.ts
+│   │       │   │       ├── store.ts
+│   │       │   │       └── validator.ts
+│   │       │   ├── app.ts
+│   │       │   └── index.ts
+│   │       ├── tests/
+│   │       │   ├── approval_atomicity.test.ts
+│   │       │   ├── phase1.test.ts
+│   │       │   ├── phase2.test.ts
+│   │       │   ├── phase3.test.ts
+│   │       │   ├── phase3_integration.test.ts
+│   │       │   ├── phase3_remediation.test.ts
+│   │       │   ├── phase4_mcp.test.ts
+│   │       │   ├── phase5_agents.test.ts
+│   │       │   ├── phase5_integration_remediation.test.ts
+│   │       │   ├── phase6_0_remediation.test.ts
+│   │       │   ├── phase6_1_workflows.test.ts
+│   │       │   ├── phase6_2_knowledge.test.ts
+│   │       │   ├── phase6_3_rag.test.ts
+│   │       │   ├── phase6_4_evaluations.test.ts
+│   │       │   ├── phase6_5_hitl.test.ts
+│   │       │   ├── phase6_6_marketplace.test.ts
+│   │       │   ├── phase6_7_analytics.test.ts
+│   │       │   ├── phase6_final_remediation.test.ts
+│   │       │   └── ssrf_socket_pinning.test.ts
+│   │       ├── drizzle.config.ts
+│   │       ├── package.json
+│   │       └── tsconfig.json
+│   ├── .env.example
+│   ├── .env.staging.example
+│   ├── .gitignore
+│   ├── docker-compose.yml
+│   ├── Dockerfile
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── README.md
+│   └── tsconfig.base.json
+├── scripts/
+│   ├── print-agent/
+│   │   ├── com.sahar.printagent.plist
+│   │   ├── install-macos-agent.sh
+│   │   ├── README.md
+│   │   ├── sahar-print-agent.js
+│   │   └── start-agent.sh
+│   ├── archive_test_products.ts
+│   ├── audit_and_fix_product_units.ts
+│   ├── backup-database.sh
+│   ├── deep_data_integrity_audit.ts
+│   ├── deploy.sh
+│   ├── enrich_and_sync_database.ts
+│   ├── generate-sound.js
+│   ├── import_all_user_invoices.mjs
+│   ├── import_batch10_invoices.mjs
+│   ├── import_batch11_invoices.mjs
+│   ├── import_batch12_invoices.mjs
+│   ├── import_batch13_invoices.mjs
+│   ├── import_batch2_invoices.mjs
+│   ├── import_batch3_invoices.mjs
+│   ├── import_batch4_invoices.mjs
+│   ├── import_batch5_invoices.mjs
+│   ├── import_batch6_invoices.mjs
+│   ├── import_batch7_invoices.mjs
+│   ├── import_batch8_real_user_invoices.mjs
+│   ├── import_batch9_invoices.mjs
+│   ├── migrate_all_to_firestore.ts
+│   ├── migrate_lays_variants.ts
+│   ├── remove_mock_products.ts
+│   ├── reorganize_catalog.ts
+│   ├── rollback-multibranch.sh
+│   ├── standardize_database_units.ts
+│   ├── sync_mockdata_with_real_products.ts
+│   ├── test-automatic-printing.ts
+│   ├── test-bonus-inventory.ts
+│   ├── test_audit_units.ts
+│   ├── test_bi_csv_export.ts
+│   ├── test_cash_register_persistence_and_closing.ts
+│   ├── test_cash_register_persistence_and_integrity.ts
+│   ├── test_categorization_logic.ts
+│   ├── test_data_integrity_audit.ts
+│   ├── test_data_retention_and_lifecycle.ts
+│   ├── test_image_search_and_approval.ts
+│   ├── test_ios_bluetooth_printer_bridge.ts
+│   ├── test_lays_verification.ts
+│   ├── test_ocr_3_invoices.mjs
+│   ├── test_order_lifecycle_tracking.ts
+│   ├── test_payment_system.ts
+│   ├── test_persistence_suite.ts
+│   ├── test_price_label_58x40_unification.ts
+│   ├── test_real_business_analytics_and_growth.ts
+│   ├── test_security_lockdown.ts
+│   ├── test_server_support_endpoints.ts
+│   ├── test_smart_product_scanner.ts
+│   ├── test_smart_receiving_workspace.ts
+│   ├── test_supermarket_price_labels.ts
+│   ├── test_support_phone_fix.ts
+│   ├── test_task4_part1.ts
+│   ├── test_task4_part2.ts
+│   ├── test_unified_58x40_price_label.ts
+│   ├── test_unified_warehouse_and_quick_ops.ts
+│   ├── test_universal_unit_system.ts
+│   ├── test_xp365b_bluetooth_root_cause.ts
+│   ├── test_zero_trust_and_rules.ts
+│   ├── verify_firestore_durability.ts
+│   └── verify_persistence_acceptance.ts
+├── src/
+│   ├── components/
+│   │   ├── admin/
+│   │   │   ├── branches/
+│   │   │   │   ├── BranchDetailsView.tsx
+│   │   │   │   ├── BranchInfrastructurePanel.tsx
+│   │   │   │   ├── BranchManagementWorkspace.tsx
+│   │   │   │   └── MultiBranchOperationsPanels.tsx
+│   │   │   ├── cash/
+│   │   │   │   └── CashHistoryWorkspace.tsx
+│   │   │   ├── cashback/
+│   │   │   │   └── CashbackLoyaltyWorkspace.tsx
+│   │   │   ├── customers/
+│   │   │   │   └── AdminQrIdentificationPage.tsx
+│   │   │   ├── daily-cash/
+│   │   │   │   ├── DailyCashModal.tsx
+│   │   │   │   └── DailyCashWorkspace.tsx
+│   │   │   ├── daily-report/
+│   │   │   │   ├── DailyReportModal.tsx
+│   │   │   │   └── DailyReportWorkspace.tsx
+│   │   │   ├── enterprise/
+│   │   │   │   ├── AdminEngineHubModal.tsx
+│   │   │   │   ├── AutomaticPrintMonitoringView.tsx
+│   │   │   │   ├── EnterpriseActivityTimeline.tsx
+│   │   │   │   ├── EnterpriseAdminDashboard.tsx
+│   │   │   │   ├── EnterpriseAdminProfileTab.tsx
+│   │   │   │   ├── EnterpriseAdminSidebar.tsx
+│   │   │   │   ├── EnterpriseBranchSales.tsx
+│   │   │   │   ├── EnterpriseGlobalHeader.tsx
+│   │   │   │   ├── EnterpriseHeroBanner.tsx
+│   │   │   │   ├── EnterpriseKpiGrid.tsx
+│   │   │   │   ├── EnterpriseMarketingBanner.tsx
+│   │   │   │   ├── EnterpriseNotificationsPanel.tsx
+│   │   │   │   ├── EnterpriseOrderStatusDonut.tsx
+│   │   │   │   ├── EnterpriseQuickActions.tsx
+│   │   │   │   ├── EnterpriseSalesChart.tsx
+│   │   │   │   └── EnterpriseTopProducts.tsx
+│   │   │   ├── expenses/
+│   │   │   │   ├── DailyExpensesModal.tsx
+│   │   │   │   └── DailyExpensesWorkspace.tsx
+│   │   │   ├── finance/
+│   │   │   │   ├── AddExpenseModal.tsx
+│   │   │   │   ├── AddOwnerCashModal.tsx
+│   │   │   │   ├── AdminFinanceDashboard.tsx
+│   │   │   │   ├── CashReconciliationModal.tsx
+│   │   │   │   └── ReverseTransactionModal.tsx
+│   │   │   ├── growth/
+│   │   │   │   ├── BusinessGrowthModal.tsx
+│   │   │   │   ├── BusinessGrowthWorkspace.tsx
+│   │   │   │   ├── GrowthAiChatModal.tsx
+│   │   │   │   ├── GrowthCoachHeroCard.tsx
+│   │   │   │   └── SetGrowthTargetModal.tsx
+│   │   │   ├── hq/
+│   │   │   │   ├── HqAiAnalystView.tsx
+│   │   │   │   ├── HqBranchComparisonView.tsx
+│   │   │   │   ├── HqCentralInventoryView.tsx
+│   │   │   │   ├── HqControlCenterOverview.tsx
+│   │   │   │   ├── HqManagementReportsView.tsx
+│   │   │   │   ├── HqRankingAndTargetsView.tsx
+│   │   │   │   ├── hqShared.tsx
+│   │   │   │   └── HqSmartAlertsView.tsx
+│   │   │   ├── integrations/
+│   │   │   │   ├── IntegrationCenterWorkspace.tsx
+│   │   │   │   ├── IntegrationConfigAndVault.tsx
+│   │   │   │   ├── IntegrationOperationsViews.tsx
+│   │   │   │   ├── IntegrationShared.tsx
+│   │   │   │   └── IntegrationWizardAndCatalog.tsx
+│   │   │   ├── inventory/
+│   │   │   │   ├── AdminBatchManagementPage.tsx
+│   │   │   │   ├── AdminExpiryFefoPage.tsx
+│   │   │   │   ├── AdminInventoryAuditPage.tsx
+│   │   │   │   └── AdminStockOutPage.tsx
+│   │   │   ├── jarvis/
+│   │   │   │   └── JarvisAssistantModal.tsx
+│   │   │   ├── master/
+│   │   │   │   └── MasterAdminView.tsx
+│   │   │   ├── notifications/
+│   │   │   │   ├── NotificationHistoryPanel.tsx
+│   │   │   │   └── NotificationSmartRulesPanel.tsx
+│   │   │   ├── pos/
+│   │   │   │   ├── CashierManagementView.tsx
+│   │   │   │   ├── FastPosCheckoutView.tsx
+│   │   │   │   ├── PremiumReceiptModal.tsx
+│   │   │   │   ├── ReceiptShareTransferModal.tsx
+│   │   │   │   └── SaharReceiptDocument.tsx
+│   │   │   ├── products/
+│   │   │   │   ├── AdminAiProductScannerPage.tsx
+│   │   │   │   ├── AdminBarcodeSkuTab.tsx
+│   │   │   │   ├── AdminProductImagesPage.tsx
+│   │   │   │   └── AdminProductMasterPage.tsx
+│   │   │   ├── quick-access/
+│   │   │   │   ├── inbound/
+│   │   │   │   │   ├── BarcodeInboundTab.tsx
+│   │   │   │   │   ├── BarcodeLabelPrintModal.tsx
+│   │   │   │   │   ├── InboundReceiptsHistoryModal.tsx
+│   │   │   │   │   └── ManualInboundTab.tsx
+│   │   │   │   ├── AdminEngineNavigatorModal.tsx
+│   │   │   │   ├── AdminQuickAccessView.tsx
+│   │   │   │   ├── DailySaleAnalyticsModal.tsx
+│   │   │   │   ├── DailySaleAuditModal.tsx
+│   │   │   │   └── DailySaleModal.tsx
+│   │   │   ├── quick-operations/
+│   │   │   │   ├── QuickExpiryControlModal.tsx
+│   │   │   │   ├── QuickPriceManagementModal.tsx
+│   │   │   │   ├── QuickProductSearchModal.tsx
+│   │   │   │   ├── QuickStockMovementsModal.tsx
+│   │   │   │   └── QuickStockViewModal.tsx
+│   │   │   ├── receipts/
+│   │   │   │   └── ReceiptsManagementWorkspace.tsx
+│   │   │   ├── returns/
+│   │   │   │   └── ReturnsManagementWorkspace.tsx
+│   │   │   ├── super-engine/
+│   │   │   │   ├── SuperEngineAlertsAndAnomalies.tsx
+│   │   │   │   ├── SuperEngineAverageCheck.tsx
+│   │   │   │   ├── SuperEngineCartAndViews.tsx
+│   │   │   │   ├── SuperEngineCustomerAnalytics.tsx
+│   │   │   │   ├── SuperEngineDashboard.tsx
+│   │   │   │   ├── SuperEngineGlobalFilterBar.tsx
+│   │   │   │   ├── SuperEngineInventoryControl.tsx
+│   │   │   │   ├── SuperEngineKPIGrid.tsx
+│   │   │   │   ├── SuperEngineOrderDelivery.tsx
+│   │   │   │   ├── SuperEnginePeakHours.tsx
+│   │   │   │   ├── SuperEngineProductAnalytics.tsx
+│   │   │   │   ├── SuperEnginePromosAndBonuses.tsx
+│   │   │   │   ├── SuperEngineReportCenter.tsx
+│   │   │   │   ├── SuperEngineSalesAnalytics.tsx
+│   │   │   │   ├── SuperEngineSearchAnalytics.tsx
+│   │   │   │   ├── SuperEngineSystemStatus.tsx
+│   │   │   │   ├── SuperEngineTopSelector.tsx
+│   │   │   │   └── SuperEngineVisitorTraffic.tsx
+│   │   │   ├── suppliers/
+│   │   │   │   ├── AdminSuppliersWorkspace.tsx
+│   │   │   │   ├── NewSupplierAdjustmentModal.tsx
+│   │   │   │   ├── NewSupplierAdvanceModal.tsx
+│   │   │   │   ├── NewSupplierModal.tsx
+│   │   │   │   ├── NewSupplierPaymentModal.tsx
+│   │   │   │   ├── SupplierProfileView.tsx
+│   │   │   │   └── SupplierReconciliationModal.tsx
+│   │   │   ├── AdminAiChat.tsx
+│   │   │   ├── AdminAuditLogsTab.tsx
+│   │   │   ├── AdminBannersTab.tsx
+│   │   │   ├── AdminBonusTab.tsx
+│   │   │   ├── AdminBundlesTab.tsx
+│   │   │   ├── AdminCashbackPosView.tsx
+│   │   │   ├── AdminCatalogDrawer.tsx
+│   │   │   ├── AdminCategoriesTab.tsx
+│   │   │   ├── AdminCouriersTab.tsx
+│   │   │   ├── AdminCustomersTab.tsx
+│   │   │   ├── AdminDashboardTab.tsx
+│   │   │   ├── AdminDeliverySettingsTab.tsx
+│   │   │   ├── AdminEngineView.tsx
+│   │   │   ├── AdminErrorBoundary.tsx
+│   │   │   ├── AdminLanguagesTab.tsx
+│   │   │   ├── AdminLocationsTab.tsx
+│   │   │   ├── AdminLoginModal.tsx
+│   │   │   ├── AdminNotificationsTab.tsx
+│   │   │   ├── AdminOperatorsTab.tsx
+│   │   │   ├── AdminOrdersTab.tsx
+│   │   │   ├── AdminPaymentsTab.tsx
+│   │   │   ├── AdminPosEmployeesTab.tsx
+│   │   │   ├── AdminPricingTab.tsx
+│   │   │   ├── AdminPrinterSettingsCard.tsx
+│   │   │   ├── AdminProductRow.tsx
+│   │   │   ├── AdminProductsTab.tsx
+│   │   │   ├── AdminProfileView.tsx
+│   │   │   ├── AdminPromotionsTab.tsx
+│   │   │   ├── AdminPromoVouchersTab.tsx
+│   │   │   ├── AdminReferralView.tsx
+│   │   │   ├── AdminReviewsTab.tsx
+│   │   │   ├── AdminRolesTab.tsx
+│   │   │   ├── AdminSecurityTab.tsx
+│   │   │   ├── AdminSystemSettingsTab.tsx
+│   │   │   ├── AdminTeamTab.tsx
+│   │   │   ├── AiCommandCenterPanel.tsx
+│   │   │   ├── AiInsightsAndReconcilePanel.tsx
+│   │   │   ├── AiKnowledgeCenterPanel.tsx
+│   │   │   ├── AiTasksAndOpsPanel.tsx
+│   │   │   ├── BusinessAnalyticsDashboard.tsx
+│   │   │   ├── InventoryAlertCenter.tsx
+│   │   │   ├── PosCameraScannerModal.tsx
+│   │   │   ├── PosProductBarcodeScannerModal.tsx
+│   │   │   ├── PriceLabelPrintModal.tsx
+│   │   │   ├── ProductImageConfirmationModal.tsx
+│   │   │   ├── ProfessionalProductImportModal.tsx
+│   │   │   ├── SmartInvoiceCard.tsx
+│   │   │   ├── StoreOriginSettingsCard.tsx
+│   │   │   ├── SuperAdminControlCenter.tsx
+│   │   │   ├── SuperAdminNotificationSettings.tsx
+│   │   │   └── SuperAdminProfile.tsx
+│   │   ├── bonus/
+│   │   │   ├── BirthdayGiftBanner.tsx
+│   │   │   ├── BonusCard.tsx
+│   │   │   ├── BonusCenterModal.tsx
+│   │   │   ├── BonusVoucherSelector.tsx
+│   │   │   ├── BonusWidgetCard.tsx
+│   │   │   └── RestockNotificationButton.tsx
+│   │   ├── bundles/
+│   │   │   └── BundleDetailModal.tsx
+│   │   ├── cashier/
+│   │   │   └── CashierOnlineOrdersView.tsx
+│   │   ├── catalog/
+│   │   │   └── CatalogScreenSkeleton.tsx
+│   │   ├── common/
+│   │   │   ├── AddressMapPicker.tsx
+│   │   │   ├── AppStartupScreen.tsx
+│   │   │   ├── BottomNav.tsx
+│   │   │   ├── ErrorBoundary.tsx
+│   │   │   ├── Header.tsx
+│   │   │   ├── MapNavigationModal.tsx
+│   │   │   ├── MobileFrame.tsx
+│   │   │   ├── OfflineIndicator.tsx
+│   │   │   ├── QRScannerModal.tsx
+│   │   │   ├── ScreenErrorBoundary.tsx
+│   │   │   ├── Skeleton.tsx
+│   │   │   ├── StickyCartBar.tsx
+│   │   │   ├── SwipeToDelete.tsx
+│   │   │   ├── Toast.tsx
+│   │   │   └── UniversalBarcodeScannerModal.tsx
+│   │   ├── delivery/
+│   │   │   └── DeliverySlotPicker.tsx
+│   │   ├── home/
+│   │   │   ├── AiRecommendationsSection.tsx
+│   │   │   ├── BundleHomeWidget.tsx
+│   │   │   ├── FlashSaleHomeWidget.tsx
+│   │   │   └── HomeScreenSkeleton.tsx
+│   │   ├── inventory/
+│   │   │   ├── BarcodeScannerView.tsx
+│   │   │   ├── InboundLauncherHub.tsx
+│   │   │   ├── ManualCatalogInboundView.tsx
+│   │   │   ├── PriceLabelModal.tsx
+│   │   │   ├── ProductDetailCardModal.tsx
+│   │   │   ├── ProfessionalInboundModal.tsx
+│   │   │   ├── SmartProductScannerModal.tsx
+│   │   │   ├── SupplierAuditModal.tsx
+│   │   │   ├── SupplierProfileModal.tsx
+│   │   │   └── WarehouseInventoryCenter.tsx
+│   │   ├── loyalty/
+│   │   │   └── LoyaltyCard.tsx
+│   │   ├── notification/
+│   │   │   ├── NotificationCenterModal.tsx
+│   │   │   └── NotificationSettingsModal.tsx
+│   │   ├── order/
+│   │   │   └── DeliveryTrackingMap.tsx
+│   │   ├── orders/
+│   │   │   ├── OrderRatingModal.tsx
+│   │   │   └── OrderTracker.tsx
+│   │   ├── pos/
+│   │   │   ├── posAudio.ts
+│   │   │   ├── PosCashMovementModal.tsx
+│   │   │   ├── PosDesktopLayout.tsx
+│   │   │   ├── PosKgPriceEditModal.tsx
+│   │   │   ├── PosLockScreenModal.tsx
+│   │   │   ├── PosLoginScreen.tsx
+│   │   │   ├── PosLoyaltyPromptModal.tsx
+│   │   │   ├── PosMobileLayout.tsx
+│   │   │   ├── PosOnlineOrdersTab.tsx
+│   │   │   ├── PosReceiptModal.tsx
+│   │   │   ├── PosReceiptsTab.tsx
+│   │   │   ├── PosReportsTab.tsx
+│   │   │   ├── PosReturnsModal.tsx
+│   │   │   ├── PosReturnsTab.tsx
+│   │   │   ├── PosSalesHistoryTab.tsx
+│   │   │   ├── PosShiftModal.tsx
+│   │   │   ├── PosShiftTab.tsx
+│   │   │   ├── PosTabletLayout.tsx
+│   │   │   ├── PosUnknownBarcodeModal.tsx
+│   │   │   └── PosWriteOffModal.tsx
+│   │   ├── product/
+│   │   │   ├── PriceTrendBadge.tsx
+│   │   │   ├── ProductCard.tsx
+│   │   │   ├── ProductReviewsSection.tsx
+│   │   │   ├── QuantityControl.tsx
+│   │   │   └── SearchFilterSheet.tsx
+│   │   ├── promo/
+│   │   │   └── PromoCodeModal.tsx
+│   │   ├── referral/
+│   │   │   └── ReferralScreen.tsx
+│   │   ├── stock-intake/
+│   │   │   ├── modals/
+│   │   │   │   ├── AskDuplicateBarcodeModal.tsx
+│   │   │   │   ├── ClipboardPasteModal.tsx
+│   │   │   │   ├── InlineProductCreateModal.tsx
+│   │   │   │   ├── PaymentSplitModal.tsx
+│   │   │   │   └── SupplierSelectionModal.tsx
+│   │   │   ├── modes/
+│   │   │   │   ├── ModeAiVisualScanner.tsx
+│   │   │   │   ├── ModeBarcodeQuickIntake.tsx
+│   │   │   │   ├── ModeDraftsManager.tsx
+│   │   │   │   ├── ModeIntakeAnalytics.tsx
+│   │   │   │   ├── ModeIntakeHistory.tsx
+│   │   │   │   ├── ModeManualSpreadsheet.tsx
+│   │   │   │   ├── ModeOcrWaybill.tsx
+│   │   │   │   ├── ModeSupplierCatalog.tsx
+│   │   │   │   └── ModeUnifiedAiScanner.tsx
+│   │   │   ├── StockIntakeHeader.tsx
+│   │   │   ├── StockIntakeNav.tsx
+│   │   │   └── StockIntakeWorkspace.tsx
+│   │   ├── telegram/
+│   │   │   ├── TelegramBotSimulatorModal.tsx
+│   │   │   └── TelegramBridgeModal.tsx
+│   │   ├── warehouse/
+│   │   │   ├── AiRecognitionModal.tsx
+│   │   │   ├── FlexiblePackagingModal.tsx
+│   │   │   ├── InventoryCountModal.tsx
+│   │   │   ├── PriceLabelSystemModal.tsx
+│   │   │   ├── ProductMasterDrawer.tsx
+│   │   │   ├── ReceivingPricingModal.tsx
+│   │   │   ├── SmartReceivingWorkspace.tsx
+│   │   │   ├── UniversalScannerTab.tsx
+│   │   │   ├── WarehouseEngineView.tsx
+│   │   │   └── WarehouseHeader.tsx
+│   │   ├── FrequentPurchasesSection.tsx
+│   │   ├── PastPurchasesWidget.tsx
+│   │   └── ReorderModal.tsx
+│   ├── config/
+│   │   └── superAdminNotificationConfig.ts
+│   ├── context/
+│   │   └── AppContext.tsx
+│   ├── data/
+│   │   └── mockData.ts
+│   ├── hooks/
+│   │   ├── useSupportPhone.ts
+│   │   └── useVisualViewport.ts
+│   ├── i18n/
+│   │   └── translations.ts
+│   ├── screens/
+│   │   ├── AdminEngineScreen.tsx
+│   │   ├── BundlesScreen.tsx
+│   │   ├── CartScreen.tsx
+│   │   ├── CashierDashboardScreen.tsx
+│   │   ├── CatalogScreen.tsx
+│   │   ├── CategoriesScreen.tsx
+│   │   ├── CheckoutScreen.tsx
+│   │   ├── CourierScreen.tsx
+│   │   ├── DeliveryAddressScreen.tsx
+│   │   ├── FavoritesScreen.tsx
+│   │   ├── FlashSalesScreen.tsx
+│   │   ├── HomeScreen.tsx
+│   │   ├── MyOrdersScreen.tsx
+│   │   ├── OrderConfirmationScreen.tsx
+│   │   ├── PaymentResultScreen.tsx
+│   │   ├── ProductDetailsScreen.tsx
+│   │   ├── ProfileScreen.tsx
+│   │   ├── ReceiptTransferScreen.tsx
+│   │   ├── SearchScreen.tsx
+│   │   └── UniversalPosScreen.tsx
+│   ├── server/
+│   │   ├── image-finder/
+│   │   │   ├── providers/
+│   │   │   │   ├── CompositeImageProvider.ts
+│   │   │   │   ├── CuratedProductCatalog.ts
+│   │   │   │   ├── OpenFoodFactsProvider.ts
+│   │   │   │   └── WebSearchImageProvider.ts
+│   │   │   ├── imageQueue.ts
+│   │   │   ├── imageStorage.ts
+│   │   │   ├── imageValidator.ts
+│   │   │   ├── productImageFinderService.ts
+│   │   │   ├── productNormalizer.ts
+│   │   │   ├── scoringEngine.ts
+│   │   │   └── types.ts
+│   │   ├── integrations/
+│   │   │   ├── ConnectorRegistry.ts
+│   │   │   ├── ConnectorSDK.ts
+│   │   │   ├── CredentialVault.ts
+│   │   │   ├── FiscalOrchestrator.ts
+│   │   │   ├── IntegrationHealthMonitor.ts
+│   │   │   ├── IntegrationMigrationService.ts
+│   │   │   ├── IntegrationRouter.ts
+│   │   │   ├── PaymentOrchestrator.ts
+│   │   │   ├── ReceiptOrchestrator.ts
+│   │   │   ├── ReconciliationEngine.ts
+│   │   │   └── WebhookManager.ts
+│   │   ├── migrations/
+│   │   │   ├── dataRetentionMigration.ts
+│   │   │   ├── multiBranchEnterpriseMigration.ts
+│   │   │   └── timezoneAndBusinessDateMigration.ts
+│   │   ├── product-scanner/
+│   │   │   ├── providers/
+│   │   │   │   ├── CompositeProductProvider.ts
+│   │   │   │   ├── CuratedProductDataProvider.ts
+│   │   │   │   ├── OfficialManufacturerProvider.ts
+│   │   │   │   ├── OpenFoodFactsDataProvider.ts
+│   │   │   │   ├── OpenFoodFactsProvider.ts
+│   │   │   │   ├── ProductDataProvider.ts
+│   │   │   │   └── SecondaryProductProvider.ts
+│   │   │   ├── geminiOcrService.ts
+│   │   │   ├── smartImageStudioService.ts
+│   │   │   ├── smartProductScannerService.ts
+│   │   │   └── types.ts
+│   │   ├── adminSecurity.ts
+│   │   ├── autoPrintService.ts
+│   │   ├── backupService.ts
+│   │   ├── bannerService.ts
+│   │   ├── branchContextMiddleware.ts
+│   │   ├── branchDailyReportService.ts
+│   │   ├── branchEngine.ts
+│   │   ├── businessAnalyticsEngine.ts
+│   │   ├── cloudPersistenceService.ts
+│   │   ├── databaseMerger.ts
+│   │   ├── geoRoutingEngine.ts
+│   │   ├── hardwarePlatform.ts
+│   │   ├── hqControlCenterEngine.ts
+│   │   ├── idempotencyService.ts
+│   │   ├── incidentAlertService.ts
+│   │   ├── jarvisAppleShortcuts.ts
+│   │   ├── jarvisEngine.ts
+│   │   ├── jarvisTelegramBridge.ts
+│   │   ├── keepAliveService.ts
+│   │   ├── loggerService.ts
+│   │   ├── ocrImageProcessor.ts
+│   │   ├── paymentTerminalPlatform.ts
+│   │   ├── posEmployeeService.ts
+│   │   ├── printerBridgeService.ts
+│   │   ├── realtimeDeliveryHub.ts
+│   │   ├── reliabilityEngine.ts
+│   │   ├── saharAiActionEngine.ts
+│   │   ├── saharAiAdminCoreService.ts
+│   │   ├── saharAiAlgorithmicEngine.ts
+│   │   ├── saharAiEmbeddingService.ts
+│   │   ├── saharAiEngine.ts
+│   │   ├── saharAiIntentClassifier.ts
+│   │   ├── saharAiInvoiceService.ts
+│   │   ├── saharAiKnowledgeBase.ts
+│   │   ├── saharAiLearningEngine.ts
+│   │   ├── saharAiLegalService.ts
+│   │   ├── saharAiMemoryEngine.ts
+│   │   ├── saharAiOperationsService.ts
+│   │   ├── saharAiPermissions.ts
+│   │   ├── saharAiPersonalIntelligenceService.ts
+│   │   ├── saharAiPriceManagerService.ts
+│   │   ├── saharAiProactiveQuestionEngine.ts
+│   │   ├── saharAiRagEngine.ts
+│   │   ├── saharAiRealtimeService.ts
+│   │   ├── saharAiReportsAndAudit.ts
+│   │   ├── saharAiRouter.ts
+│   │   ├── saharAiToolGuard.ts
+│   │   ├── saharAiTools.ts
+│   │   ├── saharAiTypes.ts
+│   │   ├── saharAiUniversalEngine.ts
+│   │   ├── saharAiVoiceService.ts
+│   │   ├── saharAiWebResearchService.ts
+│   │   ├── superAdminNotificationEngine.ts
+│   │   ├── testDataCleanupService.ts
+│   │   ├── tunnelService.ts
+│   │   └── waybillOcrService.ts
+│   ├── services/
+│   │   ├── payment/
+│   │   │   ├── ClickPaymentProvider.ts
+│   │   │   ├── PaymentGatewayService.ts
+│   │   │   ├── PaymePaymentProvider.ts
+│   │   │   ├── PaynetPaymentProvider.ts
+│   │   │   ├── types.ts
+│   │   │   └── XaznaPaymentProvider.ts
+│   │   ├── accountingEngine.ts
+│   │   ├── addressService.ts
+│   │   ├── adminMetricsService.ts
+│   │   ├── adminService.ts
+│   │   ├── aiWarehouseEngine.ts
+│   │   ├── analyticsService.ts
+│   │   ├── appNotificationService.ts
+│   │   ├── authService.ts
+│   │   ├── birthdayRewardService.ts
+│   │   ├── bonusProductService.ts
+│   │   ├── bonusService.ts
+│   │   ├── branchService.ts
+│   │   ├── bundleService.ts
+│   │   ├── cartService.ts
+│   │   ├── cashbackService.ts
+│   │   ├── categoryService.ts
+│   │   ├── customerService.ts
+│   │   ├── dailyCashService.ts
+│   │   ├── dailyReportService.ts
+│   │   ├── database.ts
+│   │   ├── deliveryService.ts
+│   │   ├── deliverySlotService.ts
+│   │   ├── escposEngine.ts
+│   │   ├── eventTrackingService.ts
+│   │   ├── expenseService.ts
+│   │   ├── favoriteService.ts
+│   │   ├── financeService.ts
+│   │   ├── geoService.ts
+│   │   ├── growthCoachService.ts
+│   │   ├── inventoryAlertService.ts
+│   │   ├── inventoryManagementService.ts
+│   │   ├── jarvisClientService.ts
+│   │   ├── loyaltyService.ts
+│   │   ├── navigationService.ts
+│   │   ├── notificationService.ts
+│   │   ├── orderService.ts
+│   │   ├── pricingService.ts
+│   │   ├── printingService.ts
+│   │   ├── productImageService.ts
+│   │   ├── productImportService.ts
+│   │   ├── productService.ts
+│   │   ├── promotionService.ts
+│   │   ├── quickAccessService.ts
+│   │   ├── recommendationEngine.ts
+│   │   ├── referralService.ts
+│   │   ├── reorderService.ts
+│   │   ├── restockNotificationService.ts
+│   │   ├── returnsService.ts
+│   │   ├── reviewService.ts
+│   │   ├── saharAiClient.ts
+│   │   ├── saharAiConversationService.ts
+│   │   ├── saharAudioService.ts
+│   │   ├── searchEngine.ts
+│   │   ├── smartScannerClientService.ts
+│   │   ├── stockIntakeService.ts
+│   │   ├── storageService.ts
+│   │   ├── superAdminEngineService.ts
+│   │   ├── telegramService.ts
+│   │   └── warehouseService.ts
+│   ├── telegram/
+│   │   ├── accountingBotService.ts
+│   │   ├── adminBotService.ts
+│   │   ├── botService.ts
+│   │   ├── initDataValidator.ts
+│   │   ├── keyboardService.ts
+│   │   ├── notificationService.ts
+│   │   ├── pollingService.ts
+│   │   ├── simulationService.ts
+│   │   ├── types.ts
+│   │   ├── watchdogService.ts
+│   │   └── webhookService.ts
+│   ├── tests/
+│   │   ├── dataConsistencyAudit.ts
+│   │   ├── statisticsModuleAudit.ts
+│   │   └── telegramNotificationAudit.ts
+│   ├── types/
+│   │   ├── index.ts
+│   │   └── integrationCenter.ts
+│   ├── utils/
+│   │   ├── bannerValidation.ts
+│   │   ├── barcodeGenerator.tsx
+│   │   ├── customerFilters.ts
+│   │   ├── dateUtils.ts
+│   │   ├── formatters.ts
+│   │   ├── haptic.ts
+│   │   ├── imageOptimizer.ts
+│   │   ├── kgPricing.ts
+│   │   ├── navigationHistory.ts
+│   │   ├── priceLabelDocGenerator.ts
+│   │   ├── PriceLabelUnifiedPreview.tsx
+│   │   ├── pricingRules.ts
+│   │   ├── productDuplicateDetector.ts
+│   │   ├── productNameNormalizer.ts
+│   │   ├── saharWeightAndPricing.ts
+│   │   ├── simplePdf.ts
+│   │   └── tashkentDate.ts
+│   ├── App.tsx
+│   ├── index.css
+│   └── main.tsx
+├── systemd/
+│   └── sahar-bot.service
+├── tests/
+│   ├── admin-profile-restore.test.ts
+│   ├── branch-control-center.test.ts
+│   ├── hq-control-center.test.ts
+│   ├── integration-center.test.ts
+│   ├── multi-branch.test.ts
+│   ├── pos-unified.test.ts
+│   ├── sahar-ai.test.ts
+│   └── super-admin-identity.test.ts
+├── .env.example
+├── .gitignore
+├── bun.lock
+├── docker-compose.yml
+├── Dockerfile
+├── ecosystem.config.cjs
+├── EXPORT_REPORT.md
+├── FILE_MANIFEST.txt
+├── firebase-applet-config.json
+├── firebase-blueprint.json
+├── firestore.rules
+├── index.html
+├── metadata.json
+├── package-lock.json
+├── package.json
+├── PROJECT_STRUCTURE.txt
+├── README.md
+├── server.ts
+├── tmp_run_cleanup.ts
+├── tsconfig.json
+└── vite.config.ts

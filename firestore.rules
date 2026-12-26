@@ -1,0 +1,236 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Identity, Role & Branch Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-:.]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function staffDocPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+
+    function isStaff() {
+      return isSignedIn() && exists(staffDocPath()) && get(staffDocPath()).data.is_active == true;
+    }
+
+    function isSuperAdmin() {
+      return isStaff() && get(staffDocPath()).data.role == 'super_admin';
+    }
+
+    function isAdminOrManager() {
+      return isStaff() && (
+        get(staffDocPath()).data.role == 'super_admin' ||
+        get(staffDocPath()).data.role == 'admin' ||
+        get(staffDocPath()).data.role == 'branch_manager'
+      );
+    }
+
+    function canAccessBranch(branchId) {
+      return isSuperAdmin() || (
+        isStaff() &&
+        branchId is string &&
+        branchId.size() > 0 &&
+        (
+          get(staffDocPath()).data.branch_id == branchId ||
+          (get(staffDocPath()).data.assigned_branch_ids is list && branchId in get(staffDocPath()).data.assigned_branch_ids)
+        )
+      );
+    }
+
+    function hasNoSensitiveCardFields(data) {
+      return !('pan' in data) &&
+             !('cardNumber' in data) &&
+             !('card_number' in data) &&
+             !('cvv' in data) &&
+             !('cvc' in data) &&
+             !('track1' in data) &&
+             !('track2' in data) &&
+             !('pin' in data);
+    }
+
+    // 3. Admins Registry (Super Admin managed only)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin() && isValidId(adminId);
+    }
+
+    // 4. Master Catalog & Branches (Public read only for active catalog; Admin writes)
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create, update: if isAdminOrManager() && isValidId(productId)
+        && incoming().id is string && incoming().id.size() <= 128
+        && incoming().name is string && incoming().name.size() <= 300
+        && incoming().price is number && incoming().price >= 0;
+      allow delete: if isSuperAdmin() && isValidId(productId);
+    }
+
+    match /branches/{branchId} {
+      allow get, list: if true;
+      allow create, update, delete: if isSuperAdmin() && isValidId(branchId)
+        && (request.method == 'DELETE' || (incoming().id is string && incoming().name is string && incoming().name.size() <= 200));
+    }
+
+    // 5. Branch Warehouses & Inventory (Strict branch isolation)
+    match /warehouses/{warehouseId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isAdminOrManager() && isValidId(warehouseId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id)
+        && incoming().name is string && incoming().name.size() <= 200;
+      allow delete: if isSuperAdmin() && isValidId(warehouseId);
+    }
+
+    match /branch_inventory/{inventoryId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(inventoryId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id)
+        && incoming().product_id is string && incoming().product_id.size() <= 128
+        && incoming().quantity is number && incoming().quantity >= 0;
+      allow delete: if isSuperAdmin() && isValidId(inventoryId);
+    }
+
+    // 6. Cash Registers & POS Employees
+    match /cash_registers/{registerId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isAdminOrManager() && isValidId(registerId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id)
+        && incoming().name is string && incoming().name.size() <= 160;
+      allow delete: if isSuperAdmin() && isValidId(registerId);
+    }
+
+    match /pos_employees/{employeeId} {
+      allow get, list: if isAdminOrManager();
+      allow create, update, delete: if isSuperAdmin() && isValidId(employeeId);
+    }
+
+    // 7. Hardware Platform & Payment Terminal Transactions (Zero PAN/CVV/Track2)
+    match /hardware_devices/{deviceId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isAdminOrManager() && isValidId(deviceId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(deviceId);
+    }
+
+    match /hardware_command_queue/{jobId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(jobId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(jobId);
+    }
+
+    match /payment_terminal_transactions/{txId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(txId)
+        && hasNoSensitiveCardFields(incoming())
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id)
+        && incoming().amount is number && incoming().amount >= 0;
+      allow delete: if false;
+    }
+
+    // 8. Inbound Receipts, Batches & Stock Movements
+    match /inbound_receipts/{receiptId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(receiptId)
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(receiptId);
+    }
+
+    match /product_batches/{batchId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(batchId)
+        && incoming().branch_id is string && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(batchId);
+    }
+
+    match /stock_movements/{movementId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create: if isStaff() && isValidId(movementId)
+        && incoming().branch_id is string && canAccessBranch(incoming().branch_id);
+      allow update, delete: if false;
+    }
+
+    // 9. Customers, Couriers & Orders (PII Protected)
+    match /customers/{customerId} {
+      allow get: if isStaff() || (isSignedIn() && request.auth.uid == customerId);
+      allow list: if isStaff();
+      allow create, update: if (isStaff() || (isSignedIn() && request.auth.uid == customerId))
+        && isValidId(customerId);
+      allow delete: if isSuperAdmin() && isValidId(customerId);
+    }
+
+    match /couriers/{courierId} {
+      allow get, list: if isStaff() && (isSuperAdmin() || canAccessBranch(existing().branch_id));
+      allow create, update: if isAdminOrManager() && isValidId(courierId)
+        && incoming().branch_id is string && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(courierId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if (isSignedIn() && existing().customerId == request.auth.uid)
+        || (isStaff() && canAccessBranch(existing().branch_id));
+      allow list: if (isSignedIn() && existing().customerId == request.auth.uid)
+        || (isStaff() && canAccessBranch(existing().branch_id));
+      allow create: if isValidId(orderId) && isSignedIn()
+        && (incoming().customerId == request.auth.uid || isStaff())
+        && incoming().branch_id is string && incoming().branch_id.size() <= 128
+        && incoming().total is number && incoming().total >= 0;
+      allow update: if isStaff() && isValidId(orderId)
+        && canAccessBranch(existing().branch_id)
+        && incoming().customerId == existing().customerId;
+      allow delete: if isSuperAdmin() && isValidId(orderId);
+    }
+
+    // 10. Cash Register Reports, Closings, Reconciliation & Migrations
+    match /cash_register_reports/{reportId} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(reportId)
+        && incoming().branch_id is string && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(reportId);
+    }
+
+    match /daily_closings/{date} {
+      allow get, list: if isStaff() && canAccessBranch(existing().branch_id);
+      allow create, update: if isStaff() && isValidId(date)
+        && incoming().branch_id is string && canAccessBranch(incoming().branch_id);
+      allow delete: if isSuperAdmin() && isValidId(date);
+    }
+
+    match /branch_reconciliation_items/{itemId} {
+      allow get, list, create, update, delete: if isSuperAdmin() && isValidId(itemId);
+    }
+
+    match /db_migrations/{migrationId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isSuperAdmin() && isValidId(migrationId);
+    }
+
+    match /sahar_system/{docId} {
+      allow get, list, create, update, delete: if isSuperAdmin() && isValidId(docId);
+    }
+  }
+}

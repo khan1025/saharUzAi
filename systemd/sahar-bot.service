@@ -1,0 +1,25 @@
+[Unit]
+Description=SAHAR.UZ Telegram Bot & Full-Stack Backend Service
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/sahar-app
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=3s
+KillMode=mixed
+TimeoutStopSec=30s
+Environment=NODE_ENV=production
+Environment=PORT=3000
+
+# Standard limits
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sahar-bot
+
+[Install]
+WantedBy=multi-user.target

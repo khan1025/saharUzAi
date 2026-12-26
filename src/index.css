@@ -1,0 +1,321 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --brand-red: #DC2626;
+    --brand-red-dark: #B91C1C;
+    --brand-red-light: #FEE2E2;
+    --brand-gold: #F59E0B;
+    --brand-gold-dark: #D97706;
+    --brand-gold-light: #FEF3C7;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  html, #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  }
+}
+
+/* Hide scrollbar for clean horizontal carousels */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Safe area insets for iOS notch, dynamic island and home indicator */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 16px));
+}
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+.pl-safe {
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+}
+.pr-safe {
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
+}
+.mb-safe {
+  margin-bottom: max(0.75rem, env(safe-area-inset-bottom, 16px));
+}
+
+/* Dynamic viewport height support */
+.min-h-screen-dvh {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.h-screen-dvh {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* =========================================================================
+   FORM INPUT CONTRAST & VISIBILITY ENFORCEMENT
+   Prevents iOS Safari / Telegram WebApp dark theme from turning input text white.
+   Ensures WCAG AAA contrast: #111827 text on #FFFFFF background with #9CA3AF placeholder.
+   ========================================================================= */
+
+/* All standard text-like inputs, textareas and selects (Storefront & Admin light forms)
+   Wrapped in :where(...) so specificity is (0,0,0) while preserving !important against
+   unlayered light-theme defaults — allowing .pos-dark-scope to cleanly override inside Kassa POS. */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.pos-dark-input),
+  textarea:not(.pos-dark-input),
+  select:not(.pos-dark-select)
+) {
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  caret-color: #111827 !important;
+  color-scheme: light !important;
+}
+
+/* Explicit placeholder styling for light-theme forms */
+:where(input:not(.pos-dark-input))::placeholder,
+:where(textarea:not(.pos-dark-input))::placeholder {
+  color: #9CA3AF !important;
+  -webkit-text-fill-color: #9CA3AF !important;
+  opacity: 1 !important;
+}
+
+/* iOS Safari & Chrome WebKit Autofill Styling for light-theme forms */
+:where(
+  input:not(.pos-dark-input):-webkit-autofill,
+  input:not(.pos-dark-input):-webkit-autofill:hover,
+  input:not(.pos-dark-input):-webkit-autofill:focus,
+  input:not(.pos-dark-input):-webkit-autofill:active,
+  textarea:not(.pos-dark-input):-webkit-autofill,
+  select:not(.pos-dark-select):-webkit-autofill
+) {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  -webkit-text-fill-color: #111827 !important;
+  box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  color: #111827 !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* =========================================================================
+   SAHAR.UZ KASSA POS — UNIFIED DARK-THEME INPUT & TYPOGRAPHY STANDARD
+   Applies consistently across ALL inputs, textareas, selects, and editable
+   fields inside .pos-dark-scope (and standalone .pos-dark-input/.pos-dark-select).
+   WCAG AA+ contrast on dark surfaces (#FFFFFF text, #94A3B8 placeholder,
+   #FFFFFF caret, #CBD5E1 disabled/units, brand focus without blue outline).
+   ========================================================================= */
+
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]),
+.pos-dark-scope textarea,
+.pos-dark-scope select,
+.pos-dark-scope [contenteditable="true"],
+input.pos-dark-input,
+textarea.pos-dark-input,
+select.pos-dark-select {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #FFFFFF !important;
+  color-scheme: dark !important;
+  opacity: 1 !important;
+  -webkit-opacity: 1 !important;
+  font-weight: 500;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):hover,
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):focus,
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):active,
+.pos-dark-scope textarea:hover,
+.pos-dark-scope textarea:focus,
+.pos-dark-scope textarea:active,
+.pos-dark-scope select:hover,
+.pos-dark-scope select:focus,
+.pos-dark-scope select:active,
+.pos-dark-scope [contenteditable="true"]:focus,
+input.pos-dark-input:hover,
+input.pos-dark-input:focus,
+input.pos-dark-input:active,
+textarea.pos-dark-input:hover,
+textarea.pos-dark-input:focus,
+textarea.pos-dark-input:active,
+select.pos-dark-select:hover,
+select.pos-dark-select:focus,
+select.pos-dark-select:active {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #FFFFFF !important;
+  opacity: 1 !important;
+  -webkit-opacity: 1 !important;
+}
+
+/* Default SAHAR.UZ focus border inside @layer base so explicit utility overrides (e.g. emerald/amber) win */
+@layer base {
+  .pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):focus,
+  .pos-dark-scope textarea:focus,
+  .pos-dark-scope select:focus {
+    border-color: #EF4444;
+  }
+}
+
+/* Remove native blue browser focus outline & apply clean SAHAR.UZ focus clarity */
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):focus,
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="range"]):not([type="color"]):not([type="file"]):focus-visible,
+.pos-dark-scope textarea:focus,
+.pos-dark-scope textarea:focus-visible,
+.pos-dark-scope select:focus,
+.pos-dark-scope select:focus-visible,
+.pos-dark-scope [contenteditable="true"]:focus,
+input.pos-dark-input:focus,
+input.pos-dark-input:focus-visible,
+textarea.pos-dark-input:focus,
+select.pos-dark-select:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+}
+
+/* Placeholder: #94A3B8 with 100% opacity for crisp distinction from typed text */
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"])::placeholder,
+.pos-dark-scope textarea::placeholder,
+input.pos-dark-input::placeholder,
+textarea.pos-dark-input::placeholder {
+  color: #94A3B8 !important;
+  -webkit-text-fill-color: #94A3B8 !important;
+  opacity: 1 !important;
+  font-weight: 400;
+}
+
+/* Selected text contrast */
+.pos-dark-scope input::selection,
+.pos-dark-scope textarea::selection,
+.pos-dark-scope [contenteditable="true"]::selection,
+input.pos-dark-input::selection,
+textarea.pos-dark-input::selection {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Disabled & Readonly states keep high WCAG AA contrast on dark surfaces */
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"]):disabled,
+.pos-dark-scope textarea:disabled,
+.pos-dark-scope select:disabled,
+select.pos-dark-select.pos-dark-select--placeholder,
+select.pos-dark-select:disabled {
+  color: #CBD5E1 !important;
+  -webkit-text-fill-color: #CBD5E1 !important;
+  opacity: 1 !important;
+  -webkit-opacity: 1 !important;
+}
+
+.pos-dark-scope input:not([type="checkbox"]):not([type="radio"])[readonly],
+.pos-dark-scope textarea[readonly] {
+  color: #E2E8F0 !important;
+  -webkit-text-fill-color: #E2E8F0 !important;
+  opacity: 1 !important;
+}
+
+/* Select dropdown options on dark theme */
+.pos-dark-scope select option,
+select.pos-dark-select option {
+  background-color: #0F172A !important;
+  color: #F8FAFC !important;
+}
+
+.pos-dark-scope select option:checked,
+select.pos-dark-select option:checked {
+  background-color: #DC2626 !important;
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+
+.pos-dark-scope select option[value=""],
+select.pos-dark-select option[value=""] {
+  color: #CBD5E1 !important;
+}
+
+/* Date picker icon legibility on dark surfaces */
+.pos-dark-scope input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.88);
+  opacity: 0.9;
+  cursor: pointer;
+}
+
+/* iOS Safari & Chrome WebKit Autofill Styling inside Kassa POS dark theme */
+.pos-dark-scope input:-webkit-autofill,
+.pos-dark-scope input:-webkit-autofill:hover,
+.pos-dark-scope input:-webkit-autofill:focus,
+.pos-dark-scope input:-webkit-autofill:active,
+.pos-dark-scope textarea:-webkit-autofill,
+.pos-dark-scope select:-webkit-autofill,
+input.pos-dark-input:-webkit-autofill,
+input.pos-dark-input:-webkit-autofill:hover,
+input.pos-dark-input:-webkit-autofill:focus,
+input.pos-dark-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #020617 inset !important;
+  box-shadow: 0 0 0 1000px #020617 inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  color: #FFFFFF !important;
+  caret-color: #FFFFFF !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Reusable class for form inputs */
+.sahar-form-input,
+.courier-input {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border-color: #D1D5DB !important;
+  caret-color: #111827 !important;
+  color-scheme: light !important;
+}
+
+.sahar-form-input::placeholder,
+.courier-input::placeholder {
+  color: #9CA3AF !important;
+  -webkit-text-fill-color: #9CA3AF !important;
+  opacity: 1 !important;
+}
+
+.sahar-form-input:focus,
+.courier-input:focus {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border-color: #F59E0B !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2) !important;
+  outline: none !important;
+}
+

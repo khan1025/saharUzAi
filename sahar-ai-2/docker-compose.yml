@@ -1,0 +1,99 @@
+name: sahar-ai-2
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sahar-ai-2-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SQL_DB_NAME:-sahar_ai_2}
+      POSTGRES_USER: ${SQL_USER:-sahar_ai_app}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:-change_me_local_only}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - sahar_ai_2_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-sahar_ai_app} -d ${SQL_DB_NAME:-sahar_ai_2}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sahar_ai_2_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: sahar-ai-2-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - sahar_ai_2_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sahar_ai_2_net
+
+  # Runs sequential idempotent migrations (0000–0013+) tracked in schema_migrations
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api-runtime
+    container_name: sahar-ai-2-migrate
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      SQL_HOST: postgres
+      SQL_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    volumes:
+      - ./services/api/src/db/migrations:/app/services/api/dist/src/db/migrations:ro
+    command: ["node", "services/api/dist/src/db/migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sahar_ai_2_net
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api-runtime
+    container_name: sahar-ai-2-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SQL_HOST: postgres
+      SQL_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PORT: "4100"
+    ports:
+      - "127.0.0.1:4100:4100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - sahar_ai_2_net
+
+volumes:
+  sahar_ai_2_pgdata:
+  sahar_ai_2_redisdata:
+
+networks:
+  sahar_ai_2_net:
+    name: sahar_ai_2_isolated_net
+    driver: bridge

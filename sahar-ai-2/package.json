@@ -1,0 +1,24 @@
+{
+  "name": "sahar-ai-2",
+  "private": true,
+  "version": "0.1.0-phase0",
+  "description": "SAHAR AI 2.0 — Independent Universal AI Platform (Monorepo Foundation)",
+  "packageManager": "npm@10",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm --workspace @sahar-ai/api run dev",
+    "dev:web": "npm --workspace @sahar-ai/web run dev",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "docker:up": "docker compose -f docker-compose.yml up -d",
+    "docker:down": "docker compose -f docker-compose.yml down"
+  }
+}

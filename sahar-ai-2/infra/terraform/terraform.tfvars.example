@@ -1,0 +1,31 @@
+# ==============================================================================
+# SAHAR AI 2.0 — Terraform Variables Example (PLACEHOLDERS ONLY — NO SECRETS!)
+# Copy to staging.tfvars locally (never commit real billing/email/admin values).
+# ==============================================================================
+
+project_id = "sahar-ai-2-staging"
+region     = "europe-west1"
+zone       = "europe-west1-b"
+
+# Budget alert configuration ($150/month; alert only — does NOT auto-stop spend)
+enable_budget_resource = false
+billing_account_id     = "REPLACE_WITH_BILLING_ACCOUNT_ID"
+budget_amount_usd      = 150
+budget_alert_email     = "REPLACE_WITH_ALERT_EMAIL"
+
+# ON-DEMAND cost control toggles
+enable_cloud_sql_running = true
+enable_redis             = true
+enable_clamav_vm         = true
+enable_deletion_protection = true
+
+# Application configuration (non-secret placeholders)
+attachments_bucket_name   = "sahar-ai-2-staging-attachments"
+cloud_run_image           = "europe-west1-docker.pkg.dev/sahar-ai-2-staging/sahar-ai-2/api:REPLACE_WITH_TAG"
+web_origin                = "https://sahar-ai-2-staging.web.app"
+super_admin_emails        = "REPLACE_WITH_STAGING_ADMIN_EMAIL"
+super_admin_firebase_uids = ""
+
+# Enable after container image is pushed and Secret Manager versions are populated
+enable_cloud_run_service  = false
+enable_firebase_resources = true

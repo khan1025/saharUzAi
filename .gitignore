@@ -1,0 +1,57 @@
+# SAHAR.UZ GitHub Staging .gitignore
+node_modules/
+build/
+dist/
+bin/
+logs/
+coverage/
+.DS_Store
+*.log
+
+# Environment & credentials
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+*.p12
+.npmrc
+
+# Runtime databases, PII, uploads, and backups (anchored so src/data/mockData.ts stays tracked)
+/data/
+/backup/
+/backups/
+/uploads/
+src/data/centralDbFallback.json
+src/data/centralDbFallback.json.*
+src/data/sahar_pre_firestore_migration_baseline.json
+*.bak
+*.bak.*
+tmp/
+*.tmp
+*.bundle
+
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+
+# AI Studio internal & unused screenshot assets
+.aistudio/
+assets/.aistudio/
+public/assets/aistudio/
+
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.pem
+*.key

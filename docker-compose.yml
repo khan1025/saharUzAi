@@ -1,0 +1,100 @@
+version: '3.8'
+
+# SAHAR.UZ 24/7 Production Docker Compose Setup
+# Ensures auto-restart on system boot or unexpected container exits
+
+services:
+  # PostgreSQL database with dedicated persistent volume
+  postgres:
+    image: postgres:16-alpine
+    container_name: sahar_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sahar_db}
+      POSTGRES_USER: ${POSTGRES_USER:-sahar_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sahar_secure_pass_2026}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sahar_user} -d $${POSTGRES_DB:-sahar_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 128M
+
+  sahar-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sahar_production_bot
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_URL=postgres://${POSTGRES_USER:-sahar_user}:${POSTGRES_PASSWORD:-sahar_secure_pass_2026}@postgres:5432/${POSTGRES_DB:-sahar_db}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_MODE=${TELEGRAM_MODE:-polling}
+      - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL:-}
+      - TELEGRAM_WEBAPP_URL=${TELEGRAM_WEBAPP_URL:-}
+      - TELEGRAM_ADMIN_IDS=${TELEGRAM_ADMIN_IDS:-}
+      - APP_URL=${APP_URL:-}
+      - SUPER_ADMIN_PASSWORD_HASH=${SUPER_ADMIN_PASSWORD_HASH:-}
+      - CLOUDFLARE_TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    volumes:
+      # Persistent volume mount for database and backups
+      - ./data:/app/data
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  # Optional dedicated Cloudflare Tunnel connector for 24/7 standalone execution
+  # Enable by running: docker compose --profile cloudflare up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: sahar_cloudflared
+    restart: always
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - sahar-app
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    profiles:
+      - cloudflare
+
+volumes:
+  postgres_data:
+    driver: local
+

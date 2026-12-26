@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.sahar.printagent</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/node</string>
+        <string>/usr/local/bin/sahar-print-agent.js</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>SAHAR_BACKEND_URL</key>
+        <string>https://sahar.uz</string>
+        <key>SAHAR_AGENT_TOKEN</key>
+        <string>sahar_agent_secure_token_2026</string>
+        <key>SAHAR_BRANCH_ID</key>
+        <string>chirchiq-main-hub</string>
+        <key>XP_PRINTER_NAME</key>
+        <string>XP-365B</string>
+    </dict>
+
+    <!-- Run at login / startup -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Keep running continuously in background; restart if killed -->
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Standard logs -->
+    <key>StandardOutPath</key>
+    <string>/tmp/sahar-print-agent.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/sahar-print-agent.err.log</string>
+
+    <!-- Avoid excessive CPU on crash loop -->
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+</dict>
+</plist>

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>SAHAR.UZ - Sahardan arzon narxlar!</title>
+    <meta name="description" content="SAHAR.UZ – Oziq-ovqat va xo'jalik mahsulotlarini tezkor yetkazib berish xizmati. Sahardan arzon narxlar!" />
+    <meta property="og:title" content="SAHAR.UZ - Sahardan arzon narxlar!" />
+    <meta property="og:description" content="SAHAR.UZ – Oziq-ovqat va xo'jalik mahsulotlarini tezkor yetkazib berish xizmati. Sahardan arzon narxlar!" />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#DC2626" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <!-- Official Telegram WebApp SDK: Serve local bundle first (0ms latency, eliminates external CDN blocking on iOS) -->
+    <script src="/telegram-web-app.js"></script>
+    <script>
+      (function() {
+        if (!window.Telegram || !window.Telegram.WebApp) {
+          var fallbackScript = document.createElement('script');
+          fallbackScript.src = 'https://telegram.org/js/telegram-web-app.js';
+          fallbackScript.async = true;
+          document.head.appendChild(fallbackScript);
+        }
+      })();
+    </script>
+    <script>
+      // Global error listener to prevent silent white-screens in Telegram iOS WebView
+      window.addEventListener('error', function(e) {
+        console.error('[SAHAR.UZ Global Window Error]', e.message, e.filename, e.lineno);
+        var banner = document.getElementById('sahar-shell-retry');
+        var bannerTxt = document.getElementById('sahar-shell-retry-text');
+        if (banner && !window.__SAHAR_REACT_MOUNTED__) {
+          banner.style.display = 'flex';
+          if (bannerTxt) bannerTxt.innerText = 'Yuklashda xatolik yuz berdi. Sahifani qayta yuklang.';
+        }
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        console.warn('[SAHAR.UZ Unhandled Rejection]', e.reason);
+      });
+      // Safety net: If React has not mounted within 5 seconds, surface reload action
+      setTimeout(function() {
+        if (!window.__SAHAR_REACT_MOUNTED__) {
+          var banner = document.getElementById('sahar-shell-retry');
+          if (banner) banner.style.display = 'flex';
+        }
+      }, 5000);
+    </script>
+    <script>
+      // Immediate Telegram WebApp initialization & early credential capture (preserves literal '+' safely)
+      (function() {
+        function extractParamExact(rawQuery, key) {
+          if (!rawQuery) return '';
+          var parts = rawQuery.split('&');
+          for (var i = 0; i < parts.length; i++) {
+            var part = parts[i];
+            var eq = part.indexOf('=');
+            var k = eq >= 0 ? part.slice(0, eq) : part;
+            if (k === key) {
+              var v = eq >= 0 ? part.slice(eq + 1) : '';
+              try { return decodeURIComponent(v); } catch (e) { return v; }
+            }
+          }
+          return '';
+        }
+        try {
+          var rawHash = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+          var rawSearch = window.location.search ? window.location.search.replace(/^\?/, '') : '';
+
+          var initDataStr = extractParamExact(rawHash, 'tgWebAppData') || extractParamExact(rawSearch, 'tgWebAppData') || '';
+          if (!initDataStr && rawHash && rawHash.indexOf('hash=') !== -1) {
+            initDataStr = rawHash;
+          } else if (!initDataStr && rawSearch && rawSearch.indexOf('hash=') !== -1) {
+            initDataStr = rawSearch;
+          }
+
+          if (initDataStr) {
+            try {
+              localStorage.setItem('sahar_tg_init_data', initDataStr);
+              sessionStorage.setItem('sahar_tg_init_data', initDataStr);
+              var u = extractParamExact(initDataStr, 'user');
+              if (u) {
+                localStorage.setItem('sahar_tg_user', u);
+                sessionStorage.setItem('sahar_tg_user', u);
+              }
+            } catch (e) {}
+          }
+
+          function setupTg() {
+            if (window.Telegram && window.Telegram.WebApp) {
+              var webApp = window.Telegram.WebApp;
+              try {
+                webApp.ready();
+                if (typeof webApp.expand === 'function') webApp.expand();
+                if (typeof webApp.setHeaderColor === 'function') webApp.setHeaderColor('#DC2626');
+                if (typeof webApp.setBackgroundColor === 'function') webApp.setBackgroundColor('#FDFBF7');
+
+                if (webApp.initData) {
+                  localStorage.setItem('sahar_tg_init_data', webApp.initData);
+                  sessionStorage.setItem('sahar_tg_init_data', webApp.initData);
+                }
+                if (webApp.initDataUnsafe && webApp.initDataUnsafe.user) {
+                  localStorage.setItem('sahar_tg_user', JSON.stringify(webApp.initDataUnsafe.user));
+                  sessionStorage.setItem('sahar_tg_user', JSON.stringify(webApp.initDataUnsafe.user));
+                }
+              } catch (e) {}
+            }
+          }
+
+          setupTg();
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', setupTg);
+          }
+          window.addEventListener('load', setupTg);
+        } catch (e) {
+          console.warn('[SAHAR.UZ Telegram early init]', e);
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FDFBF7] text-stone-900 font-sans antialiased select-none selection:bg-red-500 selection:text-white">
+    <div id="root">
+      <!-- Instant App Shell: Displays immediately within 10ms of opening in Telegram on Android/iOS -->
+      <div id="sahar-instant-shell" style="min-height:100vh;display:flex;flex-direction:column;background:#FDFBF7;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1c1917;padding-bottom:72px;box-sizing:border-box;">
+        <!-- Header -->
+        <header style="position:sticky;top:0;z-index:40;background:rgba(255,255,255,0.96);border-bottom:1px solid #e7e5e4;padding:12px 16px 10px 16px;box-sizing:border-box;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:20px;font-weight:900;letter-spacing:-0.5px;color:#dc2626;font-family:inherit;">
+                SAHAR<span style="color:#f59e0b;">.UZ</span>
+              </span>
+              <span style="display:inline-flex;align-items:center;padding:2px 6px;font-size:9px;font-weight:900;background:#fef3c7;color:#92400e;border-radius:6px;border:1px solid #fde68a;">PRO</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div style="padding:4px 10px;background:#f5f5f4;border-radius:9999px;font-size:11px;font-weight:700;color:#44403c;border:1px solid #e7e5e4;">UZ</div>
+            </div>
+          </div>
+          <!-- Search Pill -->
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f5f5f4;border-radius:14px;font-size:13px;color:#a8a29e;font-weight:500;">
+            <svg style="width:16px;height:16px;stroke:#a8a29e;stroke-width:2.5;fill:none;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>Mahsulotlarni qidirish...</span>
+          </div>
+        </header>
+
+        <!-- Recovery / Timeout Banner (Hidden by default, shows if startup hangs or errors) -->
+        <div id="sahar-shell-retry" style="display:none;margin:12px 16px;background:#fef2f2;border:1px solid #fecaca;padding:12px 16px;border-radius:14px;color:#991b1b;font-size:12px;font-weight:600;align-items:center;justify-content:space-between;gap:8px;">
+          <span id="sahar-shell-retry-text">Ilova kutilganidan sekin yuklanmoqda...</span>
+          <button onclick="window.location.reload()" style="background:#dc2626;color:#ffffff;border:none;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;">Qayta yuklash</button>
+        </div>
+
+        <!-- Category Pills Scroll -->
+        <div style="display:flex;gap:8px;overflow-x:hidden;padding:12px 16px 4px 16px;">
+          <div style="padding:6px 14px;background:#dc2626;color:#ffffff;border-radius:9999px;font-size:12px;font-weight:700;white-space:nowrap;">Barchasi</div>
+          <div style="padding:6px 14px;background:#ffffff;color:#44403c;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid #e7e5e4;">Non & pishiriqlar</div>
+          <div style="padding:6px 14px;background:#ffffff;color:#44403c;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid #e7e5e4;">Sut mahsulotlari</div>
+          <div style="padding:6px 14px;background:#ffffff;color:#44403c;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid #e7e5e4;">Ichimliklar</div>
+          <div style="padding:6px 14px;background:#ffffff;color:#44403c;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid #e7e5e4;">Meva & sabzavot</div>
+        </div>
+
+        <!-- Hero Banner Skeleton -->
+        <div style="padding:8px 16px;">
+          <div style="background:linear-gradient(135deg,#dc2626 0%,#b91c1c 100%);border-radius:20px;padding:16px;color:#ffffff;box-shadow:0 8px 20px rgba(220,38,38,0.2);">
+            <span style="display:inline-block;padding:2px 8px;background:rgba(255,255,255,0.2);border-radius:6px;font-size:10px;font-weight:800;letter-spacing:0.5px;margin-bottom:6px;">TEZKOR YETKAZISH</span>
+            <div style="font-size:16px;font-weight:800;letter-spacing:-0.3px;margin-bottom:2px;">Sahardan arzon narxlar!</div>
+            <div style="font-size:12px;opacity:0.9;font-weight:500;">30 daqiqada uyingizgacha yetkazib beramiz</div>
+          </div>
+        </div>
+
+        <!-- Product Grid Title -->
+        <div style="padding:10px 16px 4px 16px;font-size:14px;font-weight:800;color:#1c1917;letter-spacing:-0.3px;">
+          Ommabop mahsulotlar
+        </div>
+
+        <!-- Skeleton Product Cards Grid (2-columns) -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 16px;">
+          <div style="background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+            <div class="sahar-skeleton-pulse" style="width:100%;height:100px;background:#f5f5f4;border-radius:12px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:85%;height:12px;background:#f5f5f4;border-radius:6px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:50%;height:10px;background:#f5f5f4;border-radius:6px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+              <div class="sahar-skeleton-pulse" style="width:60px;height:16px;background:#f5f5f4;border-radius:6px;"></div>
+              <div class="sahar-skeleton-pulse" style="width:32px;height:32px;background:#fee2e2;border-radius:10px;"></div>
+            </div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+            <div class="sahar-skeleton-pulse" style="width:100%;height:100px;background:#f5f5f4;border-radius:12px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:80%;height:12px;background:#f5f5f4;border-radius:6px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:45%;height:10px;background:#f5f5f4;border-radius:6px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+              <div class="sahar-skeleton-pulse" style="width:60px;height:16px;background:#f5f5f4;border-radius:6px;"></div>
+              <div class="sahar-skeleton-pulse" style="width:32px;height:32px;background:#fee2e2;border-radius:10px;"></div>
+            </div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+            <div class="sahar-skeleton-pulse" style="width:100%;height:100px;background:#f5f5f4;border-radius:12px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:90%;height:12px;background:#f5f5f4;border-radius:6px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:55%;height:10px;background:#f5f5f4;border-radius:6px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+              <div class="sahar-skeleton-pulse" style="width:60px;height:16px;background:#f5f5f4;border-radius:6px;"></div>
+              <div class="sahar-skeleton-pulse" style="width:32px;height:32px;background:#fee2e2;border-radius:10px;"></div>
+            </div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+            <div class="sahar-skeleton-pulse" style="width:100%;height:100px;background:#f5f5f4;border-radius:12px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:75%;height:12px;background:#f5f5f4;border-radius:6px;"></div>
+            <div class="sahar-skeleton-pulse" style="width:40%;height:10px;background:#f5f5f4;border-radius:6px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+              <div class="sahar-skeleton-pulse" style="width:60px;height:16px;background:#f5f5f4;border-radius:6px;"></div>
+              <div class="sahar-skeleton-pulse" style="width:32px;height:32px;background:#fee2e2;border-radius:10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role-neutral loading footer while backend identity resolves -->
+      </div>
+      <style>
+        @keyframes saharPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        .sahar-skeleton-pulse { animation: saharPulse 1.4s ease-in-out infinite; }
+      </style>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
