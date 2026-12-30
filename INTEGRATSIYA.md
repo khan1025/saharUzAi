@@ -30,3 +30,16 @@ Asosiy testlar vaqtinchalik ishchi katalogda, jonli Firestore ulanishisiz ishlay
 ## Xavfsiz ulash tartibi
 
 Ishchi bazalardan zaxira oling va alohida nusxada tiklashni tekshiring. Avval test tokeni va test bazasi bilan ishlang. Sahar-Sinxron.command sayt API ma’lumotlarini mahalliy Java bazasiga yozadi. Takroriy savdolar hisoblanmasligi uchun bir davrdagi natijalarni qo‘lda solishtiring. Firestore qoidalari, ishchi bot, telefoniya va real to‘lovlar lokal sinov bilan tasdiqlanmaydi. Hech qanday token, zaxira yoki mijoz ma’lumotini Git ga qo‘shmang.
+
+## Mini App va Java hisobotlarini ulash
+
+1. Saytni 127.0.0.1 port 3000 da, Java xizmatini 127.0.0.1 port 8080 da ishga tushiring. AI Studio va Mac alohida muhitlarda bo‘lsa, har biri faqat o‘zining mahalliy portlariga ulanadi. Ushbu ulanish uchun ikkala xizmat bir muhitda ishlashi kerak.
+2. Mac’da loyiha ildizidan `bash sahar-admin/Sahar-Sinxron.command` buyrug‘ini bajaring. Sayt superadminiga Telegram ID biriktirilgan bo‘lsa, o‘sha ID ni kiriting. Avval bir kun va bir martalik sinxronlashni tanlang. Ombor va jamoani ham olish uchun tegishli savolga `ha` deb yozing. Sayt hamda Java summalarini solishtirgandan keyin 5 daqiqalik takrorlashni yoqish mumkin. Jarayon yopilsa sinxronlash to‘xtaydi.
+3. Asosiy bot ishlaydigan Express serverining maxfiy sozlamalarida `SAHAR_JAVA_REPORTS=yes`, `SAHAR_JAVA_LOGIN` va `SAHAR_JAVA_PASSWORD` ni belgilang. Java hozir ADMIN rolini talab qiladi. Parolni frontendga bermang. Serverni qayta ishga tushiring.
+4. Egasi botning shaxsiy chatida `/filial` orqali bugungi sof savdoni, `/qoldiq` orqali kam qolgan mahsulotlarni, `/smena` orqali ish vaqti va savdoni, `/jamoa` orqali xodimlar ro‘yxatini ko‘radi. Oxirgi tekshiruvdan 15 daqiqa o‘tsa ogohlantirish chiqadi. Ochiq smena davomiyligi oxirgi nusxa olingan paytgacha hisoblanadi.
+
+`/reja` sayt panelidagi bugungi raqamlar asosida ertangi ishlar ro‘yxatini tuzadi. Bu qoidalarga asoslangan tavsiya. Gemini, narx o‘zgarishi va xodimlarga topshiriq yuborish talab qilinmaydi. Kechki reja uchun `SAHAR_PLAN_AT=21:00` va yuqoridagi doimiy `SAHAR_DIRECTOR_STATE` katalogini sozlang. Ovozli hisobot va matnli reja bir vaqtda ishlashi mumkin. Har biriga kuniga bir marta urinish belgilanadi. Bot o‘sha daqiqada ishlamasa yoki yuborish uzilsa, hisobotni buyruq orqali oling.
+
+### Alohida bazada tekshirish
+
+JAR yig‘ilgach va PostgreSQL 17 buyruqlari PATH ichida bo‘lgach loyiha ildizidan `npm run test:bridge` ni bajaring. 56543 va 18087 portlari bo‘sh bo‘lsin. Test vaqtinchalik Express ma’lumotlarini Spring Boot orqali vaqtinchalik PostgreSQL bazasiga uzatadi. Kirish, takroriy sinxronlash, savdo, ombor, xodimlar, smena va bot uchun to‘rtta hisobot tekshiriladi. Ishchi Firestore bazasiga ulanmaydi va Telegramga xabar yubormaydi.

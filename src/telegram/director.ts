@@ -99,7 +99,8 @@ export function summarize(s:Snapshot, day:string, time:string){
   return brief+'\n'+methods.map((v,i)=>['Naqd','Karta','Click','Payme','Boshqa'][i]+' '+money(v)).join('. ')+'.';
 }
 export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
-  active:(id:string)=>boolean, request:typeof fetch=fetch, now:()=>number=Date.now){
+  active:(id:string)=>boolean, request:typeof fetch=fetch, now:()=>number=Date.now,
+  pages?:(cmd:string,day:string)=>Promise<string[]>){
   const id=e.SAHAR_OWNER_ID?.trim()||'';
   const allowed=()=>e.SAHAR_DIRECTOR==='yes' && /^[1-9]\d{0,15}$/.test(id) &&
     id===(e.SUPER_ADMIN_ID||e.SUPER_ADMIN_TELEGRAM_ID||'').trim() &&
@@ -160,7 +161,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
       'Qo‘ng‘iroq holati noma’lum. Provayder jurnalini tekshiring. Qayta terilmaydi.');
   }
   async function handle(m:Message){
-    const match=/^\/(direktor|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
+    const match=/^\/(direktor|filial|smena|jamoa|qoldiq|reja|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
     if(!match || e.SAHAR_DIRECTOR!=='yes')return false;
     if(m.chat.type!=='private'||m.from?.is_bot||String(m.from?.id)!==id||String(m.chat.id)!==id||!allowed())return true;
     const ms=now(), {day,time}=clock(ms), cmd=match[1].toLowerCase();
@@ -173,7 +174,12 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
         const t=ticket;ticket=undefined;
         if(!t||t.day!==day||ms>=t.expires||match[2]!==t.pin)await telegram('Tasdiq yaroqsiz yoki eskirgan.');
         else await call(day,t.report);
-      }else if(cmd==='direktor')await telegram('/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
+      }else if(cmd==='direktor')await telegram('/filial — filiallar savdosi\n/smena — ish vaqti va savdo\n/jamoa — xodimlar\n/qoldiq — kam qolgan mahsulotlar\n/reja — ertangi ishlar\n/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
+      else if(['filial','smena','jamoa','qoldiq'].includes(cmd)){
+        if(!pages)throw Error('No connector');
+        for(const text of await pages(cmd,day))await telegram(text);
+      }
+      else if(cmd==='reja')await telegram(plan(ms));
       else if(cmd==='call'&&!ready())await telegram('Telefon sozlanmagan. /kunlik yoki /ovoz ni tanlang.');
       else if(cmd==='ovoz' && ms<next)await telegram('Ovozli hisobotlar oralig‘i 60 soniya.');
       else{
@@ -194,15 +200,39 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
     finally{busy=false;}
     return true;
   }
-  let attempted='';
+  function plan(ms:number){
+    const {day,time}=clock(ms);
+    const s=read(day),t=s.totals,o=s.online;
+    summarize(s,day,time); // same consistency checks as the financial report
+    const tasks:string[]=[];
+    if(!t.totalTransactions)tasks.push('Kassa va sayt sinxronligini tekshiring. Ma’lumot kelguncha chegirma belgilamang.');
+    const paid=t.cashAmount+t.cardAmount+t.clickAmount+t.paymeAmount+t.otherAmount;
+    if(Math.abs(paid-t.realizedRevenue)>=0.5)tasks.push('To‘lovlar farqini kassa bilan solishtiring — '+money(Math.abs(paid-t.realizedRevenue))+'.');
+    if(s.inferredPayments)tasks.push('Yetkazilgan buyurtmalarning '+money(s.inferredPayments)+' to‘lovini tasdiqlang.');
+    if(o.pendingOrdersCount)tasks.push('Jarayondagi '+o.pendingOrdersCount+' ta buyurtma holatini aniqlang.');
+    if(o.cancelledOrdersCount)tasks.push('Bekor qilingan '+o.cancelledOrdersCount+' ta buyurtma sababini tekshiring.');
+    if(t.refundedAmount)tasks.push(money(t.refundedAmount)+' qaytarish bo‘yicha cheklarni solishtiring.');
+    if(t.totalTransactions)tasks.push('O‘rtacha chekni bugungi '+money(t.averageCheck)+' bilan solishtiring. To‘plam taklifidan oldin tannarxni tekshiring.');
+    return ['Ertangi reja · '+clock(ms+86400000).day,'Asos · '+day+' '+time+' (Toshkent)',
+      ...tasks.map((v,i)=>(i+1)+'. '+v),'Tavsiya. Narxlar o‘zgarmadi.'].join('\n');
+  }
+  let voiceDay='', planDay='';
   async function tick(){
-    const {day,time}=clock(now());
-    if(!e.SAHAR_VOICE_AT || time!==e.SAHAR_VOICE_AT || attempted===day || !allowed())return;
-    attempted=day;
-    if(claim(day+'-voice'))await reportVoice(summarize(read(day),day,time));
+    const ms=now(),{day,time}=clock(ms);
+    if(!allowed())return;
+    const jobs:Promise<void>[]=[];
+    if(time===e.SAHAR_PLAN_AT && planDay!==day){
+      planDay=day;
+      jobs.push((async()=>{if(claim(day+'-plan'))await telegram(plan(ms));})());
+    }
+    if(time===e.SAHAR_VOICE_AT && voiceDay!==day){
+      voiceDay=day;
+      jobs.push((async()=>{if(claim(day+'-voice'))await reportVoice(summarize(read(day),day,time));})());
+    }
+    await Promise.all(jobs);
   }
   function start(){
-    if(started||e.SAHAR_DIRECTOR!=='yes'||!e.SAHAR_VOICE_AT)return;
+    if(started||e.SAHAR_DIRECTOR!=='yes'||(!e.SAHAR_VOICE_AT&&!e.SAHAR_PLAN_AT))return;
     started=true;
     const run=()=>tick().catch(()=>console.error('[Director] Daily report not confirmed'));
     run();setInterval(run,15000).unref();

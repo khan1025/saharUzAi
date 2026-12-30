@@ -6,6 +6,7 @@
  */
 
 import { db } from '../services/database';
+import { adminReports } from './adminReports';
 import { createDirector } from './director';
 import { searchEngine } from '../services/searchEngine';
 import { TelegramUpdate, TelegramUser } from './types';
@@ -21,7 +22,7 @@ export const director = createDirector(process.env, date => ({
   ...db.getPosDashboardReport({date}),
   books:{closings:db.getDailyClosings(), registers:db.getCashRegisterReports(), entries:db.getAccountingTransactions()}
 }),
-  id => adminBotService.isAdmin(id));
+  id => adminBotService.isAdmin(id), fetch, Date.now, adminReports(process.env));
 
 export class TelegramWebhookService {
   /**

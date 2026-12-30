@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = mkdtempSync(join(root, '.sahar-test-'));
 try {
-  for (const file of ['server.ts', 'src', 'tests', 'tsconfig.json', 'package.json', 'vite.config.ts', 'index.html']) {
+  for (const file of ['sahar-admin/automation/operations.mjs', 'sahar-admin/automation/branches.mjs', 'server.ts', 'src', 'tests', 'tsconfig.json', 'package.json', 'vite.config.ts', 'index.html']) {
     cpSync(join(root, file), join(dir, file), {
       recursive: true,
       filter: path => !/centralDbFallback|sahar_pre_firestore_migration_baseline/.test(path),

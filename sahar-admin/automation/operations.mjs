@@ -34,7 +34,7 @@ export async function syncOperations(date,site,java){
     opened:time(s.opened_at),closed:s.closed_at?time(s.closed_at):null,sales:num(s.total_sales),refunds:num(s.refunds_amount)}
  })
  const result=await java('ops-write',{revision,data:{branches,employees,shifts}})
- return {revision:result.revision,branches:branches.length,products:branches[0].items.length,employees:employees.length,shifts:shifts.length}
+ return {revision:result.revision,branches:branches.length,products:new Set(branches.flatMap(b=>b.items.map(p=>p.id))).size,employees:employees.length,shifts:shifts.length}
 }
 const sum=n=>n.toLocaleString('ru-RU')
 const local=t=>new Date(t+18000000).toISOString().slice(0,16).replace('T',' ')

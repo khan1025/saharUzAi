@@ -9,14 +9,17 @@ export function siteSummary(data,date){
     o.refundsAmount+w.refundsAmount!==t.refundedAmount)throw Error('Site totals')
  return {source:'site',stats:{checks:t.totalTransactions,net:t.realizedRevenue,returned:t.refundedAmount,online:w.realizedRevenue,offline:o.revenue}}
 }
-export function siteApi(env){
- const base='http://127.0.0.1:3000/api'
+export function siteApi(env,port=3000){
+ if(!Number.isInteger(port)||port<1||port>65535)throw Error("Site port")
+ const telegramId=env.SITE_TELEGRAM_ID?.trim()||undefined
+ if(telegramId&&!/^[1-9]\d{0,15}$/.test(telegramId))throw Error("Site Telegram ID")
+ const base='http://127.0.0.1:'+port+'/api'
  let token,blockedUntil=0
  async function login(){
   if(Date.now()<blockedUntil)throw Error('Site login')
   blockedUntil=Date.now()+300000
   const r=await fetch(base+'/auth/super-admin/login',{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
-   headers:{'Content-Type':'application/json'},body:JSON.stringify({login:env.SAHAR_USER,password:env.SAHAR_PASSWORD})})
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({login:env.SAHAR_USER,password:env.SAHAR_PASSWORD,telegramId})})
   if(!r.ok)throw Error('Site login')
   const a=await r.json()
   if(a.success!==true||a.role!=='super_admin'||typeof a.token!=='string'||!a.token.trim())throw Error('Site login')

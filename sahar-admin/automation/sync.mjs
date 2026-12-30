@@ -38,7 +38,7 @@ export async function syncDay(day,site,java){
 async function run(){
  const e=process.env
  if(![e.SITE_LOGIN,e.SITE_PASSWORD,e.JAVA_LOGIN,e.JAVA_PASSWORD].every(Boolean))throw Error('Login')
- const site=siteApi({SAHAR_USER:e.SITE_LOGIN,SAHAR_PASSWORD:e.SITE_PASSWORD})
+ const site=siteApi({SITE_TELEGRAM_ID:e.SITE_TELEGRAM_ID,SAHAR_USER:e.SITE_LOGIN,SAHAR_PASSWORD:e.SITE_PASSWORD})
  const java=api({SAHAR_USER:e.JAVA_LOGIN,SAHAR_PASSWORD:e.JAVA_PASSWORD})
  const range=Number(e.SYNC_DAYS||2)
  if(!Number.isInteger(range)||range<1||range>31)throw Error('Range')

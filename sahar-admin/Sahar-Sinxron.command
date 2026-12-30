@@ -5,6 +5,8 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 echo 'Sayt (3000) → Java (8080). Mahalliy serverlar va bazaning zaxira nusxasini tekshiring.'
 echo 'Chek ID, kun, kanal, filial nomi va summalar alohida jadvalga yoziladi.'
 read -r -p 'Sayt super_admin logini → ' SITE_LOGIN
+read -r -p 'Saytga biriktirilgan Telegram ID (biriktirilmagan bo‘lsa Enter) → ' SITE_TELEGRAM_ID
+export SITE_TELEGRAM_ID
 read -rs -p 'Sayt paroli → ' SITE_PASSWORD;echo
 read -r -p 'Java admin logini [admin] → ' JAVA_LOGIN
 JAVA_LOGIN=${JAVA_LOGIN:-admin}

@@ -39,7 +39,7 @@ test('POS net, cancelled, full + partial refunds, inferred online',()=>{
  assert.throws(()=>summarize(d,'2026-12-31','21:00'));
  d.totals.realizedRevenue=NaN;assert.throws(()=>summarize(d,day,'21:00'));
 });
-function setup(t){
+function setup(t,pages=undefined){
  const dir=mkdtempSync(join(tmpdir(),'sahar-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const env={SAHAR_DIRECTOR:'yes',SAHAR_OWNER_ID:'22',SUPER_ADMIN_ID:'22',TELEGRAM_BOT_TOKEN:'test',
  SAHAR_PHONE:'yes',SAHAR_OWNER_PHONE:'+998000000000',SAHAR_TWILIO_NUMBER_ID:'n',SAHAR_AGENT_ID:'a',
@@ -53,7 +53,7 @@ function setup(t){
  if(url.endsWith('sendVoice'))voice.push(o.body.get('voice'));else texts.push(o.body.get('text'));}
  return Response.json({ok:true,success:true});
  };
- const make=()=>createDirector(env,data,()=>state.active,api,()=>state.time);
+ const make=()=>createDirector(env,data,()=>state.active,api,()=>state.time,pages);
  const d=make();
  const send=(text,m={})=>d.handle({text,from:{id:22},chat:{id:22,type:'private'},date:state.time/1000,...m});
  const confirm=()=>texts.at(-1).match(/\/tasdiq \d{6}/)[0];
@@ -124,4 +124,25 @@ test('distinct shifts, confirmed entries and reversals',()=>{
 test('yesterday rolls back across Tashkent new year',async t=>{
  const {state,send,texts}=setup(t);state.time=Date.parse('2026-12-31T19:05:00Z');
  await send('/kecha');assert.match(texts[0],/2026-12-31/);assert.doesNotMatch(texts[0],/00:05/);
+});
+test('only owner reads Java reports and receives every page',async t=>{
+ const reads=[];
+ const {send,texts}=setup(t,async (cmd,date)=>{reads.push([cmd,date]);return ['a','b']});
+ for(const cmd of ['filial','jamoa','smena','qoldiq']){
+   await send('/'+cmd,{from:{id:33}});
+   await send('/'+cmd,{chat:{type:'group',id:22}});
+   await send('/'+cmd);
+ }
+ assert.deepEqual(reads,['filial','jamoa','smena','qoldiq'].map(c=>[c,day]));
+ assert.deepEqual(texts,Array(4).fill(['a','b']).flat());
+});
+test('tomorrow plan and voice independent across restart and year boundary',async t=>{
+ const {send,make,d,env,state,texts,voice}=setup(t);
+ env.SAHAR_PLAN_AT='21:00';
+ state.time+=86400000;
+ await d.tick();await make().tick();
+ assert.equal(texts.length,1);assert.equal(voice.length,1);
+ assert.match(texts[0],/2027-01-01/);assert.match(texts[0],/9 000/);
+ await send('/reja');assert.equal(texts.length,2);
+ state.time-=86400000;await send('/reja');assert.match(texts.at(-1),/5 000/);
 });

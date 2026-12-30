@@ -32,6 +32,10 @@ done
 echo "Server startup timeout";exit 1
 }
 start_server
+if [[ "${1:-}" == "--bridge" ]];then
+ (cd ..;env -i PATH="$PATH" HOME="$dir" SAHAR_ISOLATED_BRIDGE=1 ADMIN_PASSWORD="$ADMIN_PASSWORD" node --import tsx scripts/bridge-check.mjs)
+ exit 0
+fi
 psql -X -q -v ON_ERROR_STOP=1 -f tests/reconcile.sql
 psql -X -q -v ON_ERROR_STOP=1 -v sahar_isolated_test=1 -f tests/seed.sql
 node tests/pos-live.mjs
