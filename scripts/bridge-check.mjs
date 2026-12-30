@@ -128,6 +128,14 @@ async function check(){
  assert.equal(Number((await readBudget()).reserved),4000)
  assert.equal((await post('checkout/campaign',{branch:b.branchId,items})).offer.discount,1000)
  console.log('PASS · cancelled checkout restores budget once across concurrent workers and restart')
+ const {readCatalog,compare}=await import('./mac-check.mjs')
+ const {execFileSync}=await import('node:child_process')
+ assert.equal(process.env.PGPORT,'56543')
+ execFileSync('psql',['-X','-q','-v','ON_ERROR_STOP=1','-c',`UPDATE frontend_snapshot SET revision=1,payload='{"SaharCatalog30":{"goods":[{"sku":"A","price":10000}],"w":{"team":{"sites":[{"name":"Fixture"}]}}}}'::jsonb WHERE id=1`])
+ const catalog=readCatalog('56543','postgres',process.env.PGUSER)
+ const compared=compare(db.getRaw(),catalog,{[b.branchId]:0})
+ assert.equal(compared.ok,true,JSON.stringify(compared))
+ console.log('PASS · Mac branch and SKU check reads isolated Java catalog')
  }finally{server.close()}
 }
 check().then(()=>process.exitCode=0,err=>{console.error(err.stack);process.exitCode=1}).finally(()=>{rmSync(dir,{recursive:true,force:true});process.exit()})

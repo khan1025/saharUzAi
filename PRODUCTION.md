@@ -45,3 +45,9 @@ Xostda Node 24, npm kutubxonalari va psql kerak. Faqat o‘qish huquqli PostgreS
 `node scripts/reconcile-pos.mjs 2026-12-30` tanlangan Toshkent kunidagi offline_sales hujjatlarini site_sales_day jadvalidagi OFFLINE yozuvlar bilan ID, filial, sof savdo, qaytarish va chek hisobga olinganligi bo‘yicha solishtiradi. Faqat sonlar chiqariladi. Sana tanlash uchun 50 001 tagacha hujjat o‘qilishi mumkin va Firestore xarajati yuzaga kelishi mumkin. Yozuvlar bo‘sh, to‘liq emas yoki farqli bo‘lsa tekshiruv muvaffaqiyatsiz tugaydi. Onlayn buyurtmalar, ombor va smenalarni alohida tekshiring. Ishchi bazalarni sinov nusxalari bilan almashtirmang.
 
 Aksiya, suhbat va telefon imkoniyatlari odatda o‘chiq. Qo‘ng‘iroq uchun deploy/production.env.example dagi telefon parametrlarini sozlang va SAHAR_PHONE=yes ni belgilang. SAHAR_CALL_TOTALS=no bo‘lsa savdo summalari agentga berilmaydi. Pullik sinovdan avval raqam va tarifni tekshiring.
+
+## Mac’da holatni tekshirish
+
+Loyiha ildizidan `bash Sahar-Tekshir.command` buyrug‘ini bajaring. Node 24 kerak. Dastur vositalar, Docker, mahalliy 3000 va 8080 portlari, sayt bazasi va .env mavjudligini tekshiradi. Sozlamalar nomini ko‘rsatadi, qiymatlarini chiqarmaydi. SAHAR_CHECK_DIR yordamida boshqa loyiha katalogini tanlash mumkin.
+
+`bash Sahar-Tekshir.command --pg` qo‘shimcha ravishda 127.0.0.1 port 5432 dagi sahar bazasidan Java katalogini faqat o‘qish rejimida oladi. SAHAR_WEB_SITES bo‘yicha filial, SKU va narxlar solishtiriladi. Parol faqat mahalliy terminalda kiritiladi. Tekshiruv kataloglarning dolzarbligini, Firestore yoki pullik xizmatlar ishlashini tasdiqlamaydi. Chiqish kodi 0 bo‘lsa tanlangan tekshiruvlar o‘tgan, 1 bo‘lsa muammo topilgan, 2 bo‘lsa tekshiruv yakunlanmagan.
