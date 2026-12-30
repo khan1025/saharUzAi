@@ -1,3 +1,4 @@
+import { StoreImage } from '../components/common/StoreImage';
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Header } from '../components/common/Header';
@@ -205,12 +206,12 @@ export const CartScreen: React.FC = () => {
                 }}
               >
                 <div
-                  id={`cart-item-${item.productId}`}
-                  className="bg-white dark:bg-stone-900 rounded-2xl p-3 border border-stone-200/90 dark:border-stone-800 shadow-2xs flex items-center justify-between gap-3"
+                  id={`cart-item-${item.productId}${item.variantId ? '-' + item.variantId : ''}`}
+                  className="bg-white dark:bg-stone-900 rounded-2xl p-3 border border-stone-200/90 dark:border-stone-800 shadow-2xs grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3"
                 >
                   <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-stone-50 dark:bg-stone-800 shrink-0 flex items-center justify-center p-1">
-                    <img
-                      src={product.image}
+                    <StoreImage
+                      src={item.variant?.image || product.image}
                       alt={title}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-contain"
@@ -218,7 +219,7 @@ export const CartScreen: React.FC = () => {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-xs font-bold text-stone-900 dark:text-white truncate leading-snug">
+                    <h4 className="text-xs font-bold text-stone-900 dark:text-white line-clamp-2 leading-snug">
                       {title}
                     </h4>
                     <div className="text-xs font-black text-red-600 font-heading mt-0.5">
@@ -226,13 +227,13 @@ export const CartScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:flex-col sm:items-end gap-1.5">
                     <div className="flex items-center gap-1.5">
                       <div className="flex items-center bg-stone-100 dark:bg-stone-800 rounded-xl p-0.5">
                         <button
-                          onClick={() => updateCartQuantity(item.productId, item.quantity - 1)}
-                          className="w-6 h-6 rounded-lg bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center shadow-2xs active:scale-90 cursor-pointer"
-                          aria-label="Kamaytirish"
+                          onClick={() => updateCartQuantity(item.productId, item.quantity - 1, item.variantId)}
+                          className="w-11 h-11 rounded-lg bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center shadow-2xs active:scale-90 cursor-pointer"
+                          aria-label={(language === 'uz' ? 'Kamaytirish' : 'Уменьшить') + ' · ' + title}
                         >
                           <Minus className="w-3 h-3" />
                         </button>
@@ -240,18 +241,18 @@ export const CartScreen: React.FC = () => {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateCartQuantity(item.productId, item.quantity + 1)}
-                          className="w-6 h-6 rounded-lg bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center shadow-2xs active:scale-90 cursor-pointer"
-                          aria-label="Ko‘paytirish"
+                          onClick={() => updateCartQuantity(item.productId, item.quantity + 1, item.variantId)}
+                          className="w-11 h-11 rounded-lg bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 flex items-center justify-center shadow-2xs active:scale-90 cursor-pointer"
+                          aria-label={(language === 'uz' ? 'Ko‘paytirish' : 'Увеличить') + ' · ' + title}
                         >
                           <Plus className="w-3 h-3" />
                         </button>
                       </div>
 
                       <button
-                        onClick={() => updateCartQuantity(item.productId, 0)}
-                        className="p-1 text-stone-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
-                        title="O‘chirish"
+                        onClick={() => updateCartQuantity(item.productId, 0, item.variantId)}
+                        className="w-11 h-11 grid place-items-center text-stone-500 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
+                        aria-label={(language === 'uz' ? 'O‘chirish' : 'Удалить') + ' · ' + title}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

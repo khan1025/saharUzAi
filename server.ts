@@ -257,6 +257,7 @@ import { logger } from './src/server/loggerService';
 import { backupService } from './src/server/backupService';
 import { cloudPersistenceService } from './src/server/cloudPersistenceService';
 import { mergeDatabaseStates } from './src/server/databaseMerger';
+import { variantQuote } from './src/server/orderVariants';
 import { idempotencyService } from './src/server/idempotencyService';
 import { incidentAlertService } from './src/server/incidentAlertService';
 import { reliabilityEngine } from './src/server/reliabilityEngine';
@@ -12554,20 +12555,19 @@ export async function startServer() {
       }
 
       // Resolve items
-      let itemsToInsert: Array<{ productId: string; quantity: number }> = [];
+      let itemsToInsert: Array<{ productId: string; quantity: number; variantId?: string }> = [];
       if (Array.isArray(items) && items.length > 0) {
         itemsToInsert = items.map((i: any) => ({
-          productId: i.productId || i.product_id || i.id,
-          quantity: Number(i.quantity),
+          productId: i?.productId || i?.product_id || i?.id,
+          quantity: Number(i?.quantity),
+          variantId: i?.variantId ?? i?.variant_id,
         }));
       } else {
-        let cart = db.getCartItems(canonicalCustId);
-        if (cart.length === 0) {
-          cart = db.getCartItems(db.getActiveCustomerId());
-        }
+        const cart = db.getCartItems(canonicalCustId);
         itemsToInsert = cart.map((ci) => ({
           productId: ci.product_id || ci.productId || '',
           quantity: ci.quantity,
+          variantId: ci.variantId ?? ci.variant_id,
         }));
       }
 
@@ -12584,6 +12584,8 @@ export async function startServer() {
 
       // Validate catalog items, strict stock check, & price calculation from server DB
       let verifiedSubtotal = 0;
+      const quoteVariant = variantQuote();
+      const variantPrices = new Map<typeof itemsToInsert[number], number>();
       const requestedQtyMap = new Map<string, number>();
       for (const it of itemsToInsert) {
         if(typeof it.productId!=='string'||!Number.isFinite(it.quantity)||it.quantity<=0||it.quantity>1000000){
@@ -12600,7 +12602,13 @@ export async function startServer() {
         }
         const totalForProd = (requestedQtyMap.get(it.productId) || 0) + (Number(it.quantity) || 0);
         requestedQtyMap.set(it.productId, totalForProd);
-        verifiedSubtotal += prod.price * it.quantity;
+        const price = quoteVariant(it, prod);
+        if (price === null) {
+          res.status(409).json({success:false,error:'Tanlangan variant qolmadi yoki miqdor yetarli emas. Savatni yangilang.'});
+          return;
+        }
+        if (price !== undefined) variantPrices.set(it, price);
+        verifiedSubtotal += (price ?? prod.price) * it.quantity;
       }
 
       // Idempotency & Duplicate Order Protection
@@ -12790,7 +12798,7 @@ export async function startServer() {
           const baseProd = db.getProductById(it.productId);
           if (!baseProd) continue;
           const bv = db.getProductBranchView(fulfillingHub.id, it.productId);
-          const unitPrice = bv && Number(bv.price) > 0 ? Number(bv.price) : baseProd.price;
+          const unitPrice = variantPrices.get(it) ?? (bv && Number(bv.price) > 0 ? Number(bv.price) : baseProd.price);
           branchAdjustedSubtotal += unitPrice * (Number(it.quantity) || 1);
         }
         if (branchAdjustedSubtotal > 0) {
@@ -12923,6 +12931,11 @@ export async function startServer() {
         async () => {
         const invalidOffer=()=>({blocked:true as const,error:'Aksiya yoki qoldiq o‘zgardi. Savatni yangilang.',insufficientItems:[]});
         if((campaign&&desiredId!=='ord-'+campaign.orderKey)||db.getOrderById(desiredId))return invalidOffer();
+        const recheckVariant = variantQuote();
+        for (const [line, price] of variantPrices) {
+          const live = db.getProductById(line.productId);
+          if (!live || recheckVariant(line, live) !== price) return invalidOffer();
+        }
         let branchStockReserved = false;
         if (chosenBranchObj && db.getBranchInventory(chosenBranchObj.id).length > 0) {
           const reserveRes = db.reserveBranchStock(

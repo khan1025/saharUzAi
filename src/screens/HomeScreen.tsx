@@ -1,3 +1,4 @@
+import { StoreImage } from '../components/common/StoreImage';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp, BannerItem } from '../context/AppContext';
 import { useVisualViewport } from '../hooks/useVisualViewport';
@@ -381,7 +382,7 @@ export const HomeScreen: React.FC = () => {
             </div>
 
             {searchResults.length > 0 ? (
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                 {searchResults.slice(0,limit).map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
@@ -565,7 +566,7 @@ export const HomeScreen: React.FC = () => {
                         className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-linear-to-br ${visual.bg} flex items-center justify-center text-2xl sm:text-3xl transition-transform group-hover:scale-105 shadow-2xs border border-white/60 dark:border-stone-700/60 overflow-hidden`}
                       >
                         {cat.image ? (
-                          <img
+                          <StoreImage fallback={visual.icon}
                             src={cat.image} loading="lazy" decoding="async"
                             alt={language === 'uz' ? cat.nameUz : cat.nameRu}
                             referrerPolicy="no-referrer"
@@ -611,7 +612,7 @@ export const HomeScreen: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                   {weeklyDiscounts.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -642,7 +643,7 @@ export const HomeScreen: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                   {popularProducts.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -673,7 +674,7 @@ export const HomeScreen: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                   {newProducts.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -704,7 +705,7 @@ export const HomeScreen: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                   {featuredProducts.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -735,7 +736,7 @@ export const HomeScreen: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
                   {specialOffers.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}

@@ -1,3 +1,4 @@
+import { StoreImage } from '../components/common/StoreImage';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Product, ProductVariant } from '../types';
@@ -144,11 +145,13 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
 
   // 4. STANDARD QUANTITY STEPPER (1, 2, 3...)
   const currentCartQty = getItemQuantity(product.id, activeVariant?.id);
-  const [localQty, setLocalQty] = useState<number>(
-    isWeighted ? (currentCartQty > 0 ? currentCartQty : 1) : currentCartQty > 0 ? currentCartQty : 1
-  );
-
+  const [localQty, setLocalQty] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  React.useEffect(() => {
+    setActiveImageIndex(0);
+    setLocalQty(1);
+    setWeightedKg(1);
+  }, [product.id, activeVariant?.id]);
   const favorite = isFavorite(product.id);
 
   const title = getProductDisplayName(product, language);
@@ -201,7 +204,10 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     addToCart(product, finalQty, activeVariant);
   };
 
-  const displayImage = activeVariant?.image || product.image || (product.images && product.images[0]);
+  const gallery = Array.from(new Set([activeVariant?.image, product.image, ...(product.images ?? [])]
+    .filter((src): src is string => typeof src === 'string' && !!src.trim())));
+  const index = activeImageIndex < gallery.length ? activeImageIndex : 0;
+  const displayImage = gallery[index];
 
   // Similar products in same category
   const similarProducts = products
@@ -287,11 +293,11 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
           
           {/* Main Product Image */}
           <div className="relative aspect-square w-full rounded-3xl bg-stone-50 dark:bg-stone-800/50 flex items-center justify-center overflow-hidden border border-stone-100 dark:border-stone-800">
-            <img
+            <StoreImage
               src={displayImage}
               alt={title}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-105"
+              className="w-full h-full object-contain object-center transition-transform duration-300 hover:scale-105"
             />
 
             {/* Discount Badge */}
@@ -310,21 +316,18 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
               </div>
             )}
 
-            {/* Carousel indicator dots */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
-              {[0, 1, 2].map((idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setActiveImageIndex(idx)}
-                  className={`rounded-full transition-all ${
-                    activeImageIndex === idx
-                      ? 'w-2 h-2 bg-red-600'
-                      : 'w-1.5 h-1.5 bg-stone-300 dark:bg-stone-600'
-                  }`}
-                  aria-label={`Slide ${idx + 1}`}
-                />
-              ))}
-            </div>
+            {gallery.length > 1 && (
+              <div className="absolute bottom-1 flex max-w-full overflow-x-auto rounded-full bg-white/90">
+                {gallery.map((src, idx) => (
+                  <button key={src} type="button" onClick={() => setActiveImageIndex(idx)}
+                    className="grid w-10 h-10 shrink-0 place-items-center"
+                    aria-current={index === idx ? 'true' : undefined}
+                    aria-label={(language === 'uz' ? 'Rasm ' : 'Фото ') + (idx + 1)}>
+                    <span className={index === idx ? 'rounded-full w-2 h-2 bg-red-600' : 'rounded-full w-2 h-2 bg-stone-400'} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Product Header Info: Title, Rating, Package Specification */}
@@ -689,12 +692,17 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
             </div>
           </div>
 
+          {currentCartQty > 0 && (
+            <p className="text-xs font-semibold text-stone-600 dark:text-stone-300">
+              {language === 'uz' ? 'Savatda bor' : 'Уже в корзине'} · {currentCartQty} {isWeighted ? 'kg' : ''}
+            </p>
+          )}
           {/* Miqdori Stepper (Customized for Weighted vs Packaged) */}
           <div className="flex items-center justify-between pt-1">
             <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
               {isWeighted
                 ? language === 'uz' ? 'Umumiy og‘irligi' : 'Общий вес'
-                : language === 'uz' ? 'Miqdori' : 'Количество'}
+                : language === 'uz' ? 'Qo‘shish miqdori' : 'Добавить'}
             </span>
 
             {isWeighted ? (

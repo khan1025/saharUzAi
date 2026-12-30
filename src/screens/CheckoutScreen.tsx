@@ -1,3 +1,4 @@
+import { StoreImage } from '../components/common/StoreImage';
 import React, { useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 import { useApp } from '../context/AppContext';
@@ -121,6 +122,7 @@ export const CheckoutScreen: React.FC = () => {
     let cancelled = false;
     const runEligibility = async () => {
       setIsLoadingBranches(true);
+      setEligibleOptions([]);
       try {
         const fullAddressText = [
           selectedAddress?.street,
@@ -316,6 +318,7 @@ export const CheckoutScreen: React.FC = () => {
     if (deliveryMethod === 'express_30min') return expressFeeCalc.fee;
     return standardFeeCalc.fee;
   }, [isPickup, selectedEligibility, deliveryMethod, expressFeeCalc.fee, standardFeeCalc.fee]);
+  const shownStandardFee = deliveryMethod === 'standard' ? currentDeliveryFee : standardFeeCalc.fee;
 
   const currentZoneName = React.useMemo(() => {
     if (isPickup) return language === 'uz' ? 'Filialdan olib ketish' : 'Самовывоз';
@@ -434,7 +437,7 @@ export const CheckoutScreen: React.FC = () => {
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isSubmitting || isSubmittingRef.current) {
+    if (isLoadingBranches || isSubmitting || isSubmittingRef.current) {
       console.warn('[CHECKOUT] Order submission already in progress, ignoring duplicate submit');
       return;
     }
@@ -1200,7 +1203,7 @@ export const CheckoutScreen: React.FC = () => {
               <div className="flex items-center justify-between w-full">
                 <Truck className="w-4 h-4 text-red-600" />
                 <span className="text-[10px] font-bold text-emerald-600">
-                  {standardFeeCalc.isFree ? t('freeDelivery') : formatMoney(standardFeeCalc.fee)}
+                  {shownStandardFee === 0 ? t('freeDelivery') : formatMoney(shownStandardFee)}
                 </span>
               </div>
               <div className="text-[11px] font-bold mt-1.5 leading-tight">
@@ -1225,7 +1228,7 @@ export const CheckoutScreen: React.FC = () => {
               <div className="flex items-center justify-between w-full">
                 <Zap className="w-4 h-4 text-amber-500" />
                 <span className="text-[10px] font-bold text-amber-600">
-                  {formatMoney(expressFeeCalc.fee)}
+                  {formatMoney(deliveryMethod === 'express_30min' ? currentDeliveryFee : expressFeeCalc.fee)}
                 </span>
               </div>
               <div className="text-[11px] font-bold mt-1.5 leading-tight">
@@ -1626,12 +1629,12 @@ export const CheckoutScreen: React.FC = () => {
               const unit = formatUnit(item.product.unit, language);
               return (
                 <div
-                  key={item.productId}
+                  key={JSON.stringify([item.productId, item.variantId])}
                   className="flex items-center justify-between text-xs text-stone-700"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <img
-                      src={item.product.image}
+                    <StoreImage
+                      src={item.variant?.image || item.product.image}
                       alt=""
                       className="w-6 h-6 rounded-md object-cover shrink-0"
                     />
@@ -1717,10 +1720,12 @@ export const CheckoutScreen: React.FC = () => {
           <button
             id="confirm-checkout-order-btn"
             onClick={handleConfirmOrder}
-            disabled={!isMinOrderMet || isSubmitting || isRedirectingToPayment || cart.length === 0}
+            disabled={isLoadingBranches || !isMinOrderMet || isSubmitting || isRedirectingToPayment || cart.length === 0}
             className="flex-1 h-12 bg-linear-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 active:scale-[0.98] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            {isRedirectingToPayment ? (
+            {isLoadingBranches ? (
+              <span role="status">{language === 'uz' ? 'Filial tekshirilmoqda…' : 'Проверяем филиал…'}</span>
+            ) : isRedirectingToPayment ? (
               <div className="flex items-center gap-2">
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 <span>

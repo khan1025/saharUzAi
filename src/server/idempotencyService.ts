@@ -36,7 +36,11 @@ class IdempotencyService {
   /**
    * Generates unique payload fingerprint for duplicate order detection
    */
-  public generateFingerprint(customerId: string, items: Array<{ productId: string; quantity: number }>, total: number): string {
+  public generateFingerprint(customerId: string, items: Array<{ productId: string; quantity: number; variantId?: string }>, total: number): string {
+    if (items.some(i => i.variantId != null)) {
+      const lines = items.map(i => JSON.stringify([i.productId, i.variantId ?? null, i.quantity])).sort();
+      return JSON.stringify([customerId, Math.round(total), lines]);
+    }
     const sortedItems = [...items]
       .sort((a, b) => a.productId.localeCompare(b.productId))
       .map((i) => `${i.productId}:${i.quantity}`)

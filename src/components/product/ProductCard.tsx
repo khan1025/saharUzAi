@@ -139,7 +139,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
               favorite ? 'text-red-600 bg-red-50' : 'text-stone-300 hover:text-red-500'
             }`}
-            aria-label="Sevimli"
+            aria-label={(language === 'uz' ? 'Yoqtirishlar' : 'Избранное') + ' · ' + title}
           >
             <Heart className={`w-4 h-4 ${favorite ? 'fill-red-600' : ''}`} />
           </button>
@@ -228,7 +228,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               ? 'bg-white text-red-600 shadow-xs'
               : 'bg-white/85 text-stone-400 hover:text-red-500 hover:bg-white'
           }`}
-          aria-label="Sevimli"
+          aria-label={(language === 'uz' ? 'Yoqtirishlar' : 'Избранное') + ' · ' + title}
         >
           <Heart className={`w-4 h-4 ${favorite ? 'fill-red-600' : ''}`} />
         </button>
@@ -334,13 +334,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               />
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
               <div className="min-w-0 flex flex-col">
-                <span className="text-xs sm:text-sm font-black text-red-600 font-heading tracking-tight leading-tight tabular-nums truncate">
+                <span className="text-xs sm:text-sm font-black text-red-600 font-heading tracking-tight leading-tight tabular-nums [overflow-wrap:anywhere]">
                   {formatMoney(displayPrice)}
                 </span>
                 {effectiveOldPrice && effectiveOldPrice > displayPrice && (
-                  <span className="text-[9px] sm:text-[10px] text-stone-400 line-through leading-tight tabular-nums truncate">
+                  <span className="text-[9px] sm:text-[10px] text-stone-400 line-through leading-tight tabular-nums [overflow-wrap:anywhere]">
                     {formatMoney(effectiveOldPrice)}
                   </span>
                 )}
@@ -353,8 +353,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   haptic.impact('medium');
                   addToCart(product, 1);
                 }}
-                className="w-9 h-9 rounded-full bg-red-600 hover:bg-red-700 active:scale-90 text-white shadow-sm shadow-red-600/25 transition-all flex items-center justify-center cursor-pointer shrink-0"
-                aria-label={t('addToCart')}
+                className="w-11 h-11 rounded-full bg-red-600 hover:bg-red-700 active:scale-90 text-white shadow-sm shadow-red-600/25 transition-all flex items-center justify-center cursor-pointer shrink-0"
+                aria-label={t('addToCart') + ' · ' + title}
               >
                 <Plus className="w-4 h-4 stroke-[2.8]" />
               </button>

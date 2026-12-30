@@ -222,9 +222,9 @@ export const orderService = {
 
       // Check if item has a specific variant
       let variant = item.variantId && product.variants ? product.variants.find((v) => v.id === item.variantId) : undefined;
-      // If product has variants but no variantId was supplied, check first available variant
-      if (!variant && product.variants && product.variants.length > 0 && item.variantId) {
-        variant = product.variants.find((v) => v.id === item.variantId);
+      if (item.variantId && !variant) {
+        errors.push('Tanlangan variant mavjud emas. Savatni yangilang.');
+        continue;
       }
 
       if (variant) {
