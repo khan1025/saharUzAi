@@ -1,100 +1,108 @@
-version: '3.8'
-
-# SAHAR.UZ 24/7 Production Docker Compose Setup
-# Ensures auto-restart on system boot or unexpected container exits
-
 services:
-  # PostgreSQL database with dedicated persistent volume
   postgres:
     image: postgres:16-alpine
-    container_name: sahar_postgres
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-sahar_db}
       POSTGRES_USER: ${POSTGRES_USER:-sahar_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sahar_secure_pass_2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sahar_user} -d $${POSTGRES_DB:-sahar_db}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 512M
-        reservations:
-          cpus: '0.2'
-          memory: 128M
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
 
   sahar-app:
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: sahar_production_bot
-    restart: always
+      target: web
+    image: sahar-web:${RELEASE:-local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      PORT: "3000"
+      DISABLE_TUNNEL: "true"
+      SAHAR_VPS: "yes"
+      TELEGRAM_MODE: polling
+      TELEGRAM_WEBAPP_URL: ${TELEGRAM_WEBAPP_URL:?required}
+      APP_URL: ${TELEGRAM_WEBAPP_URL:?required}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?required}
+      SUPER_ADMIN_LOGIN: ${SUPER_ADMIN_LOGIN:?required}
+      SUPER_ADMIN_ID: ${SUPER_ADMIN_ID:?required}
+      SUPER_ADMIN_PASSWORD_HASH: ${SUPER_ADMIN_PASSWORD_HASH:?required}
+      AUTH_SALT: ${AUTH_SALT:-}
+      CUSTOMER_SESSION_SECRET: ${CUSTOMER_SESSION_SECRET:?required}
+      SAHAR_DIRECTOR: "yes"
+      SAHAR_OWNER_ID: ${SUPER_ADMIN_ID:?required}
+      SAHAR_DIRECTOR_STATE: /state
+      SAHAR_PLAN_AT: ${SAHAR_PLAN_AT:-}
+      SAHAR_VOICE_AT: ${SAHAR_VOICE_AT:-}
+      AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}
+      AZURE_SPEECH_REGION: ${AZURE_SPEECH_REGION:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SAHAR_GEMINI: ${SAHAR_GEMINI:-no}
+      SAHAR_GEMINI_MODEL: ${SAHAR_GEMINI_MODEL:-}
+      SAHAR_JAVA_REPORTS: "yes"
+      SAHAR_JAVA_LOGIN: admin
+      SAHAR_JAVA_PASSWORD: ${JAVA_PASSWORD:?required}
+    volumes:
+      - ./data:/app/data
+      - director_state:/state
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/ready').then(async r=>{if(!r.ok||!(await r.json()).ready)process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 9
+    stop_grace_period: 30s
+
+  admin:
+    build:
+      context: .
+      target: admin
+    image: sahar-admin:${RELEASE:-local}
+    network_mode: service:sahar-app
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "3000:3000"
+      sahar-app:
+        condition: service_started
+        restart: true
+    restart: unless-stopped
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=postgres://${POSTGRES_USER:-sahar_user}:${POSTGRES_PASSWORD:-sahar_secure_pass_2026}@postgres:5432/${POSTGRES_DB:-sahar_db}
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
-      - TELEGRAM_MODE=${TELEGRAM_MODE:-polling}
-      - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL:-}
-      - TELEGRAM_WEBAPP_URL=${TELEGRAM_WEBAPP_URL:-}
-      - TELEGRAM_ADMIN_IDS=${TELEGRAM_ADMIN_IDS:-}
-      - APP_URL=${APP_URL:-}
-      - SUPER_ADMIN_PASSWORD_HASH=${SUPER_ADMIN_PASSWORD_HASH:-}
-      - CLOUDFLARE_TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
-    stop_grace_period: 30s
-    deploy:
-      resources:
-        limits:
-          cpus: '2.0'
-          memory: 1024M
-        reservations:
-          cpus: '0.25'
-          memory: 256M
-    volumes:
-      # Persistent volume mount for database and backups
-      - ./data:/app/data
-      - ./logs:/app/logs
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
+      SERVER_ADDRESS: 127.0.0.1
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sahar_db}
+      DB_USER: ${POSTGRES_USER:-sahar_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      ADMIN_PASSWORD: ${JAVA_PASSWORD:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      SAHAR_POS_TELEGRAM: "false"
+      SAHAR_LIVE: "no"
 
-  # Optional dedicated Cloudflare Tunnel connector for 24/7 standalone execution
-  # Enable by running: docker compose --profile cloudflare up -d
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: sahar_cloudflared
-    restart: always
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+  sync:
+    profiles: ["sync"]
+    image: sahar-web:${RELEASE:-local}
+    network_mode: service:sahar-app
     depends_on:
-      - sahar-app
+      sahar-app:
+        condition: service_healthy
+        restart: true
+      admin:
+        condition: service_started
+    command: ["node","sahar-admin/automation/sync.mjs"]
+    restart: unless-stopped
     environment:
-      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
-    profiles:
-      - cloudflare
-
+      SITE_LOGIN: ${SUPER_ADMIN_LOGIN:?required}
+      SITE_TELEGRAM_ID: ${SUPER_ADMIN_ID:?required}
+      SITE_PASSWORD: ${SITE_PASSWORD:-}
+      JAVA_LOGIN: admin
+      JAVA_PASSWORD: ${JAVA_PASSWORD:?required}
+      SYNC_DAYS: "2"
+      SYNC_OPERATIONS: ha
+      SYNC_REPEAT: ha
 volumes:
   postgres_data:
-    driver: local
-
+  director_state:

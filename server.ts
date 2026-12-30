@@ -1073,6 +1073,10 @@ export async function startServer() {
   // ========================================================
 
   // Complete System Status Snapshot (Bot, Mini App, API, DB, Telegram, Payment, Analytics)
+  // Resolve the guard when a request arrives, after the auth controller is initialized.
+  app.use(['/api/reliability','/api/database'], (req, res, next) =>
+    requireSuperAdminAuth(req, res, next));
+
   app.get('/api/reliability/status', (_req: Request, res: Response) => {
     const snapshots = incidentAlertService.getServiceSnapshots();
     const incidents = incidentAlertService.getIncidentHistory(15);

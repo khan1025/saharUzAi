@@ -1,0 +1,39 @@
+# SAHAR.UZ · bitta VPS uchun chiqarish tartibi
+
+Bu konfiguratsiya Linux xostda ishlaydi. Sayt yagona Telegram polling jarayonini yuritadi. Saytning asosiy mahalliy manbasi data/sahar_central_db.json bo‘lib qoladi. Java hisobotlari PostgreSQL nusxasidan o‘qiladi. Eski Compose bilan moslik uchun PostgreSQL 16 qoldirildi. Mac’dagi PostgreSQL 17 ma’lumotlar katalogini unga ulamang. Avval alohida nusxada tiklash va summalarni solishtirish zarur.
+
+## Birinchi ishga tushirish
+
+1. Node 24, Git, Docker Engine va Compose v2 plagini, HTTPS uchun Caddy o‘rnating. Domenni serverga yo‘naltiring. Hozirgi kod sahar.uz va uning subdomenlarini hamda vaqtinchalik tunnelni VPS manzili sifatida qabul qilmaydi. Boshqaruvingizdagi alohida HTTPS domen kerak. Caddy’ni xostda deploy/Caddyfile asosida sozlang. SAHAR_DOMAIN ga protokolsiz domen nomini bering. Tashqi trafik 80 va 443 orqali keladi. 3000 faqat xostda, 8080 va 5432 ichki tarmoqda ishlaydi.
+2. Ishchi bazani, yuklangan fayllarni, PostgreSQL va Firestore ma’lumotlarini alohida joyda saqlang. Tiklashni tekshiring. Saytning tasdiqlangan to‘liq data katalogini joylang. Bo‘sh yoki demo bazadan foydalanmang. Firestore yagona manba bo‘lsa, avval alohida muhitda eksportni tekshiring. Bu paket avtomatik migratsiya qilmaydi. data va logs konteynerning UID 1000 foydalanuvchisi uchun yoziladigan bo‘lsin.
+3. deploy/production.env.example dan xostda .env yarating. Ruxsatni chmod 600 bilan cheklang. SUPER_ADMIN_PASSWORD_HASH va AUTH_SALT mavjud hisobga mos bo‘lsin. Yangi baza uchun POSTGRES_PASSWORD, JAVA_PASSWORD, CUSTOMER_SESSION_SECRET va JWT_SECRET ga alohida tasodifiy qiymatlar kiriting. Mavjud bazada amaldagi sirlarni saqlang. SITE_PASSWORD avtomatik sinxronlash yoqilganda kerak. Telegram va Gemini kalitlarini chatga yozmang.
+4. Avval alohida test bot va vaqtinchalik bazada quyidagi tekshiruvlardan o‘ting. --check konteynerlarni yig‘adi va kataloglarni tekshiradi. U asosiy xizmatlarni ishga tushirmaydi.
+
+```bash
+npm ci --ignore-scripts
+npm run lint && npm test && npm run test:automation
+npm run build && npm run test:build
+bash scripts/release.sh --check
+```
+
+5. Savdoni vaqtincha to‘xtating, yakuniy nusxani oling, AI Studio va eski bot polling jarayonini to‘xtating. Xuddi shu token boshqa joyda ishlamasin. Ishchi .env bilan --check ni takrorlang. Keyin quyidagilarni bajaring.
+
+```bash
+bash scripts/release.sh --activate
+docker compose ps
+curl -fsS http://127.0.0.1:3000/ready
+```
+
+6. Domen orqali /ready, botdagi /start, Mini App, kassir kirishi, /direktor va /kunlik ni tekshiring. Sinov savdosini alohida bazada tekshiring. Sayt va baza mos bo‘lgach, SITE_PASSWORD belgilangan holda bir martalik sinxronlashni bajaring. Avtomatik jarayonni faqat natijalarni solishtirgandan so‘ng yoqing.
+
+```bash
+export RELEASE=$(git rev-parse --short=12 HEAD)
+docker compose --profile sync run --rm --no-deps -e SYNC_REPEAT=no sync
+docker compose --profile sync up -d --no-deps sync
+```
+
+Keyingi yangilanishda avval sync ni to‘xtating va so‘ng uni yangi RELEASE bilan qayta yarating. Tashqi xizmatlarni alohida tekshiring. Azure ovozli xabarlari ixtiyoriy. Telefon qo‘ng‘iroqlari ushbu Compose konfiguratsiyasida o‘chirilgan.
+
+## Muammo bo‘lsa
+
+Yangi savdolarni to‘xtating. Joriy ma’lumotlarni saqlang. Avvalgi tasdiqlangan Git versiyasi va unga mos sozlamalarni tiklang. Sxema mos bo‘lmasa eski kodni yangi bazaga ulamang. Zaxiradan avval alohida bazaga tiklang va farqlarni solishtiring. Docker jildlarini o‘chirmang. Yangilash vaqtida qisqa uzilish bo‘lishi mumkin.

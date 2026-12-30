@@ -160,12 +160,50 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
     await telegram(ok?'Qo‘ng‘iroq so‘rovi qabul qilindi. Ulanish hali tasdiqlanmadi.':
       'Qo‘ng‘iroq holati noma’lum. Provayder jurnalini tekshiring. Qayta terilmaydi.');
   }
+  let thinking=false;
+  async function ask(cmd:string,question:string,day:string,time:string){
+    const model=e.SAHAR_GEMINI_MODEL?.trim();
+    if(e.SAHAR_GEMINI!=='yes'||!model||!/^[a-zA-Z0-9._-]{1,100}$/.test(model)||!e.GEMINI_API_KEY){
+      await telegram('Gemini ulanmagan. Mahalliy tavsiya uchun /reja ni tanlang.');
+      return;
+    }
+    if(cmd==='savol'&&(!question||question.length>1500)){
+      await telegram('/savol va 1–1500 belgili savol yozing. Savol Gemini xizmatiga yuboriladi. Maxfiy ma’lumot yozmang.');
+      return;
+    }
+    if(thinking){await telegram('Oldingi savol ko‘rib chiqilmoqda. /kunlik ishlaydi.');return;}
+    const prompt=cmd==='savol'?question:'Faqat quyidagi jamlangan ko‘rsatkichlardan kelib chiqib, ertaga savdoni oshirish uchun 3 ta o‘lchanadigan tavsiya bering. Savdo bo‘lmasa, avval ma’lumotlarni tekshirishni ayting.\n'+summarize(read(day),day,time);
+    thinking=true;
+    try{
+      await telegram('Gemini so‘rovi qabul qilindi. Boshqa buyruqlar ishlaydi.');
+      if(!allowed())return;
+      const response=await request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),
+        headers:{'Content-Type':'application/json','x-goog-api-key':e.GEMINI_API_KEY},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:'Siz SAHAR AI maslahatchisisiz. O‘zbekcha qisqa javob bering. Raqamlarni to‘qimang. Siz faqat maslahat berasiz, amallarni bajarganingizni aytmang.'}]},
+          contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1600}
+        })
+      });
+      if(!response.ok)throw Error('Gemini');
+      const parts= (await response.json()).candidates?.[0]?.content?.parts;
+      const answer=parts?.filter((p:{thought?:boolean})=>!p.thought).map((p:{text?:string})=>p.text||'').join('').trim();
+      if(!answer)throw Error('No text');
+      await telegram('SAHAR AI · Tavsiya\n'+Array.from(answer).slice(0,1950).join('')+(Array.from(answer).length>1950?'…':''));
+    }catch{
+      await telegram('Gemini javob bermadi. Mahalliy tavsiya uchun /reja ni tanlang.').catch(()=>{});
+    }finally{thinking=false;}
+  }
   async function handle(m:Message){
-    const match=/^\/(direktor|filial|smena|jamoa|qoldiq|reja|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
+    const match=/^\/(direktor|savol|maslahat|filial|smena|jamoa|qoldiq|reja|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
     if(!match || e.SAHAR_DIRECTOR!=='yes')return false;
     if(m.chat.type!=='private'||m.from?.is_bot||String(m.from?.id)!==id||String(m.chat.id)!==id||!allowed())return true;
     const ms=now(), {day,time}=clock(ms), cmd=match[1].toLowerCase();
     if(!Number.isSafeInteger(m.date)||Math.abs(ms/1000-m.date)>120)return true;
+    if(cmd==='savol'||cmd==='maslahat'){
+      void ask(cmd,match[2]?.trim()||'',day,time).catch(()=>telegram('Hisobotni tekshiring.').catch(()=>{}));
+      return true;
+    }
     if(cmd==='call_bekor'){ticket=undefined;await telegram('Kutilayotgan tasdiq bekor qilindi.');return true;}
     if(busy)return true;
     busy=true;
@@ -174,7 +212,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
         const t=ticket;ticket=undefined;
         if(!t||t.day!==day||ms>=t.expires||match[2]!==t.pin)await telegram('Tasdiq yaroqsiz yoki eskirgan.');
         else await call(day,t.report);
-      }else if(cmd==='direktor')await telegram('/filial — filiallar savdosi\n/smena — ish vaqti va savdo\n/jamoa — xodimlar\n/qoldiq — kam qolgan mahsulotlar\n/reja — ertangi ishlar\n/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
+      }else if(cmd==='direktor')await telegram('/savol matn — Gemini’ga savol. Maxfiy ma’lumot yozmang.\n/maslahat — jamlangan savdoni Gemini tahlil qiladi\n/filial — filiallar savdosi\n/smena — ish vaqti va savdo\n/jamoa — xodimlar\n/qoldiq — kam qolgan mahsulotlar\n/reja — ertangi ishlar\n/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
       else if(['filial','smena','jamoa','qoldiq'].includes(cmd)){
         if(!pages)throw Error('No connector');
         for(const text of await pages(cmd,day))await telegram(text);

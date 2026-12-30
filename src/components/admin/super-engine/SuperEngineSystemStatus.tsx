@@ -1,3 +1,12 @@
+import { authService } from '../../../services/authService';
+
+function requestStatus(path:string, options:RequestInit={}){
+  const headers=new Headers(options.headers);
+  const token=authService.getAdminToken();
+  if(token)headers.set('X-Admin-Token',token);
+  return fetch(path,{...options,headers,redirect:'error'});
+}
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Activity,
@@ -107,7 +116,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/reliability/status');
+      const res = await requestStatus('/api/reliability/status');
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -124,7 +133,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
 
   const fetchBackups = useCallback(async () => {
     try {
-      const res = await fetch('/api/reliability/backups');
+      const res = await requestStatus('/api/reliability/backups');
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -139,7 +148,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
 
   const fetchSimulations = useCallback(async () => {
     try {
-      const res = await fetch('/api/reliability/simulations');
+      const res = await requestStatus('/api/reliability/simulations');
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.results?.length > 0) {
@@ -153,7 +162,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
 
   const fetchLogs = useCallback(async () => {
     try {
-      const res = await fetch('/api/reliability/logs?limit=40');
+      const res = await requestStatus('/api/reliability/logs?limit=40');
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -180,7 +189,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
   const handleRunSimulations = async () => {
     setIsRunningSimulations(true);
     try {
-      const res = await fetch('/api/reliability/simulations/run', { method: 'POST' });
+      const res = await requestStatus('/api/reliability/simulations/run', { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -199,7 +208,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
   const handleCreateBackup = async () => {
     setIsCreatingBackup(true);
     try {
-      const res = await fetch('/api/reliability/backups/create', {
+      const res = await requestStatus('/api/reliability/backups/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'MANUAL' }),
@@ -217,7 +226,7 @@ export const SuperEngineSystemStatus: React.FC = () => {
   const handleRunRestoreTest = async () => {
     setIsRunningRestoreTest(true);
     try {
-      const res = await fetch('/api/reliability/backups/restore-test', {
+      const res = await requestStatus('/api/reliability/backups/restore-test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });

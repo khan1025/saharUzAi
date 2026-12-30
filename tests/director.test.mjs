@@ -146,3 +146,23 @@ test('tomorrow plan and voice independent across restart and year boundary',asyn
  await send('/reja');assert.equal(texts.length,2);
  state.time-=86400000;await send('/reja');assert.match(texts.at(-1),/5 000/);
 });
+test('private Gemini request is opt-in and never blocks local commands',async()=>{
+ const messages=[],requests=[];
+ const env={SAHAR_DIRECTOR:'yes',SAHAR_OWNER_ID:'22',SUPER_ADMIN_ID:'22',TELEGRAM_BOT_TOKEN:'test',GEMINI_API_KEY:'fake',SAHAR_GEMINI_MODEL:'fixture'};
+ let done;
+ const pending=new Promise(resolve=>done=resolve);
+ const now=Date.parse(day+'T16:00:00Z');
+ const d=createDirector(env,data,()=>true,async(url,o)=>{
+  if(url.includes('googleapis.com')){requests.push(o.body);await pending;return Response.json({candidates:[{content:{parts:[{thought:true,text:'hidden'},{text:'Advice'}]}}]});}
+  messages.push(o.body.get('text'));return Response.json({ok:true});
+ },()=>now);
+ const send=(text,id=22)=>d.handle({text,from:{id},chat:{type:'private',id},date:now/1000});
+ const flush=()=>new Promise(r=>setImmediate(r));
+ await send('/savol test');await flush();assert.equal(requests.length,0);
+ env.SAHAR_GEMINI='yes';
+ await send('/savol stranger',23);await send('/savol salom');await flush();
+ await send('/kunlik');assert.match(messages.at(-1),/40 000/);
+ assert.equal(requests.length,1);assert.match(requests[0],/salom/);assert.doesNotMatch(requests[0],/40 000|stranger/);
+ done();await flush();assert.match(messages.at(-1),/Advice/);assert.doesNotMatch(messages.at(-1),/hidden/);
+ await send('/maslahat');await flush();assert.match(requests[1],/40 000/);
+});

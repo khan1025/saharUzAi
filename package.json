@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=build/server.cjs",
+    "start": "node build/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "node scripts/test-isolated.mjs",
     "test:automation": "node --test sahar-admin/automation/*.test.mjs",
+    "test:build": "node scripts/smoke-build.mjs",
     "test:bridge": "cd sahar-admin && bash tests/run-isolated.sh --bridge"
   },
   "dependencies": {

@@ -43,3 +43,9 @@ Ishchi bazalardan zaxira oling va alohida nusxada tiklashni tekshiring. Avval te
 ### Alohida bazada tekshirish
 
 JAR yig‘ilgach va PostgreSQL 17 buyruqlari PATH ichida bo‘lgach loyiha ildizidan `npm run test:bridge` ni bajaring. 56543 va 18087 portlari bo‘sh bo‘lsin. Test vaqtinchalik Express ma’lumotlarini Spring Boot orqali vaqtinchalik PostgreSQL bazasiga uzatadi. Kirish, takroriy sinxronlash, savdo, ombor, xodimlar, smena va bot uchun to‘rtta hisobot tekshiriladi. Ishchi Firestore bazasiga ulanmaydi va Telegramga xabar yubormaydi.
+
+## Gemini va chiqarish
+
+Serverda SAHAR_GEMINI=yes, SAHAR_GEMINI_MODEL va GEMINI_API_KEY berilganda direktor shaxsiy chatda `/savol matn` orqali Gemini’ga alohida savol beradi. `/maslahat` bugungi jamlangan hisobotni Gemini’ga uzatadi. Savolga mijoz ma’lumotlarini yozmang. Avvalgi suhbat saqlanmaydi. Javob amal bajarmaydi. Xizmat pullik bo‘lishi mumkin.
+
+VPS uchun [PRODUCTION.md](PRODUCTION.md) ga qarang.
