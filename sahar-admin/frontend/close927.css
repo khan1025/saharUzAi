@@ -1,0 +1,8 @@
+.day927{max-width:960px;margin:auto;overflow-wrap:anywhere}
+.day927 select{border-radius:12px;border:1px solid #99888877;background:transparent;color:inherit;padding:12px;min-width:0}
+.day927 aside{padding:16px;background:#bb8c391a;border-left:4px solid #bd8735;border-radius:10px}
+.day927 h3{margin:22px 0 10px}
+.day927 p{margin:6px 0;font-size:14px;line-height:1.5}
+.day927 article,.day927 details{padding:14px 0;border-bottom:1px solid #99777744}
+.day927 summary{cursor:pointer;font-weight:700}
+.pair927{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:7px 0}

@@ -1,0 +1,7 @@
+.ledger926,.count926{margin:14px 0;padding:14px;border-radius:14px;background:#ad804011}
+.ledger926 input{max-width:100%;min-width:0;padding:12px;border:1px solid #a9a2a880;border-radius:10px;background:transparent;color:inherit}
+.ledger926 b{color:#bb5026}
+.pos>.ctrl926{display:flex;align-items:center;justify-content:space-between;background:#391e29;padding:4px 12px;flex:none;color:white;font-size:12px}
+.ctrl926 button{padding:6px;color:inherit;background:transparent;border:0;cursor:pointer}
+.pos:has(.ctrl926){display:flex;flex-direction:column}
+.pos:has(.ctrl926)>iframe{flex:1;min-height:0}

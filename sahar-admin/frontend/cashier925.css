@@ -1,0 +1,12 @@
+.lock925,.report925{width:min(100%,850px);margin:16px auto;overflow-wrap:anywhere}
+.lock925{max-width:410px;padding:24px;background:#fff;color:#342128;border-radius:22px;overflow:auto;box-shadow:0 12px 48px #41122318}
+.lock925 small{color:#9d2842;letter-spacing:2px}
+.fields925,.stats925{display:grid;gap:12px;margin:14px 0;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.fields925 label{display:grid;gap:6px;min-width:0}
+.fields925 input,.report925 select{width:100%;min-width:0;max-width:100%;border:1px solid #b49b9b80;border-radius:12px;padding:12px;background:transparent;color:inherit}
+.stats925 div{background:#c9944d18;padding:16px;border-radius:14px}
+.stats925 strong{display:block;margin-top:6px;font-size:18px}
+.report925 details{border-top:1px solid #99888844;padding:14px 0}
+.report925 summary{cursor:pointer;font-weight:650}
+.report925 p,.lock925 p{margin:10px 0;font-size:14px;line-height:1.55}
+.lock925 button{padding:12px;border-radius:12px;background:#962c40;color:white;width:100%}

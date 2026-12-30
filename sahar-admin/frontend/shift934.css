@@ -1,0 +1,22 @@
+.team22 form.hand934{display:flex;flex-direction:column;gap:16px;max-width:560px;width:100%;margin:16px auto;padding:clamp(12px,3vw,24px);border-radius:24px;box-shadow:0 16px 50px #400c2112;animation:rise934 .38s ease-out}
+.hand934>*{width:100%;min-width:0}
+.shift934{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);scroll-margin-top:80px}
+.team22 .shift934 header{display:block;position:relative;inset:auto;height:auto;color:white;padding:20px;background:radial-gradient(circle at 110% 115%,#f7b65255 0 34%,transparent 35% 39%,#ffc07a30 40% 41%,transparent 42%),linear-gradient(125deg,#56142c,#ae203d);border-radius:18px}
+.team22 .shift934 header small{color:#ffdaaa;font-weight:700;letter-spacing:1px}
+.team22 .shift934 h2{color:white;font-size:22px;margin:7px 0;letter-spacing:-.5px}
+.shift934 header span,.shift934 header section{font-size:13px}
+.shift934 header section{display:block;margin-top:15px;border-top:1px solid #ffffff45;padding-top:12px}
+.shift934 header strong{display:block;font-size:clamp(20px,5vw,28px);margin-top:4px;overflow-wrap:anywhere}
+.team22 form.hand934 label{display:grid;gap:6px;min-width:0;grid-template-columns:minmax(0,1fr);font-size:14px;font-weight:600;margin:0;padding:0;border:none}
+.team22 form.hand934 :is(input,select){width:100%;min-width:0;min-height:46px;border:1px solid #ac949980;border-radius:12px;padding:10px;font-size:16px;margin:0;transition:box-shadow .2s}
+.team22 form.hand934 input:focus{outline:none;border-color:#b3294a;box-shadow:0 0 0 4px #bd26491a}
+.line934,.bad934,.ok934{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:12px;border-radius:12px;font-size:14px;animation:rise934 .24s ease-out}
+.bad934{background:#fff0e6;color:#963506}.ok934{background:#e3f6ee;color:#076047}
+.shift934 details{padding:12px;border:1px solid #b990732f;border-radius:14px;margin:0;background:#bc95650d}
+.shift934 summary{cursor:pointer;font-size:14px;font-weight:600;padding:3px 0}
+.notes934{display:grid;grid-template-columns:repeat(auto-fit,minmax(99px,1fr));gap:12px;margin:16px 0;animation:rise934 .3s ease-out}
+.hand934 .count926 button{width:100%;height:auto;white-space:normal;min-height:44px}
+.hand934>.row button{min-height:46px;border-radius:13px;transition:transform .16s}.hand934>.row .red{flex:1;background:#ad203e;color:white}
+.hand934 button:active{transform:scale(.97)}
+@keyframes rise934{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.team22 form.hand934,.hand934 *{animation:none!important;transition:none!important}}

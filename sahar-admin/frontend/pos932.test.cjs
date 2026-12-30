@@ -1,0 +1,30 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({executablePath:await (await import('@sparticuz/chromium')).default.executablePath(),args:['--no-sandbox']})
+ try{
+ for(const width of [390,320,820,1440]){
+ const p=await b.newPage({viewport:{width,height:width===320?570:780},reducedMotion:width===320?'reduce':'no-preference'})
+ p.setDefaultTimeout(9500)
+ const errors=[];p.on('pageerror',e=>errors.push(e.message))
+ await p.goto(require('node:url').pathToFileURL(__dirname+'/../Sahar-Kassa-9.3.7.html').href)
+ await p.click('.go931')
+ const f=p.frameLocator('.pos iframe'),l=s=>f.locator(s).first()
+ await l('.product').waitFor()
+ const check=async()=>assert(await l('.grid').evaluate(x=>Array.from(x.querySelectorAll('.card')).every(c=>c.clientHeight+1>=c.querySelector('.product').offsetHeight)))
+ await check()
+ assert(await f.locator('.product:disabled').count()>0)
+ await l('.available932').click()
+ assert.equal(await f.locator('.product:disabled').count(),0)
+ await l('#search').fill('xxxNoSuchItem');await l('.empty932').waitFor()
+ await l('#search').fill('');await l('.product').click()
+ await l('.switch button:last-child').click();await check()
+ await l('.switch button:first-child').click()
+ if(width<760)await l('.phone').click()
+ await l('footer .primary').click()
+ await f.getByText('Karta',{exact:true}).first().click()
+ await f.getByText('To‘lovni tasdiqlash').click()
+ await l('.sheet').waitFor();assert.deepEqual(errors,[])
+ console.log(width,'OK');await p.close()
+ }
+ }finally{await b.close()}
+})()

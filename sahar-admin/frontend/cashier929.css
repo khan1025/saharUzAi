@@ -1,0 +1,10 @@
+.approval929{margin:auto;max-width:min(410px,94vw);background:white;color:#341e26;border:none;border-radius:18px;padding:22px;overflow-wrap:anywhere}
+.approval929::backdrop{background:#230c1677;backdrop-filter:blur(5px)}
+.approval929 input,.policy929 input{color:inherit;background:transparent;border:1px solid #ac989a80;padding:10px;border-radius:12px;min-width:0}
+.approval929 input{display:block;width:100%;margin:5px 0 14px}
+.approval929 p{margin:12px 0}
+.approval929 button{padding:12px;border-radius:10px;border:0;margin-right:6px}
+.approval929 button[type=submit]{background:#92283d;color:#fff}
+.approval929 [role=alert]{color:#b32138}
+.policy929 form{padding:14px 0;border-bottom:1px solid #ac989a50}
+.policy929 input{width:88px;margin:6px}

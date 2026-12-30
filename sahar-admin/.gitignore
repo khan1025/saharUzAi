@@ -1,0 +1,8 @@
+target/
+node_modules/
+.env*
+!.env.example
+*.log
+*.dump
+.owner*
+/Sahar-*.html

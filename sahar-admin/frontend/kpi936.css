@@ -1,0 +1,23 @@
+.switch936{display:flex;gap:6px;margin:14px 0}
+.team22 .switch936 button,.team22 .k936 article button{min-height:42px;border-radius:12px;padding:8px 12px;background:#b68a7217;color:inherit;flex:1;font-size:14px;border:1px solid #b2897629}
+.team22 .switch936 button[aria-pressed=true]{background:#5e182e;color:white}
+.k936{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;animation:rise934 .28s ease-out}
+.k936 h3{margin:16px 0 10px}
+.prize936{color:#fff;padding:20px;border-radius:20px;background:radial-gradient(circle at 100% 0,#ffba5e44 0 26%,transparent 27% 31%,#ffce7f38 32% 33%,transparent 34%),linear-gradient(120deg,#50132a,#b11e41)}
+.prize936 small{color:#ffdda2;letter-spacing:2px}
+.team22 .prize936 h3{color:#fff;margin:15px 0 4px;font-size:16px}
+.prize936 strong{font-size:29px;display:block;margin-bottom:16px}
+.team22 .prize936 label{display:block;border:0;padding:0;font-size:14px;color:white}
+.team22 .prize936 input{display:block;width:100%;margin:4px 0 0;accent-color:#ffda94;height:34px;padding:0}
+.prize936 b,.k936 summary b{float:right}
+.k936 summary b{margin-left:6px}
+.team22 .export936{width:100%;border-radius:12px;min-height:46px;margin-top:10px}
+.k936 .progress936,.team22 .k936 article{border:1px solid #ad827532;background:#b79a740d;border-radius:14px;padding:14px;margin:10px 0}
+.progress936>div:first-child{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.k936 .progress936 small{font-size:13px}
+.k936 .track935{height:8px;margin:12px 0 7px}
+.team22 .k936 article button[aria-pressed=true]{color:#08674c;background:#dbf5ec}
+@media(min-width:940px){.k936{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.k936>div+div>h3:first-child{margin-top:0}}
+.team22 .report925 .k936 .prize936 label,.team22 .report925 .k936 .prize936 input{background:transparent!important;color:#fff!important}
+.team22 .k936 summary{display:list-item;padding-right:4px}
+.k936 article details{font-size:14px}
