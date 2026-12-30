@@ -238,7 +238,10 @@ describe('SAHAR.UZ Admin Profile Restoration & 3-Role Isolation Suite', () => {
     assert.equal(appCtxSrc.includes("if (screen === 'profile' && isSuperOrAdmin && appMode === 'ADMIN')"), false);
 
     // UniversalPosScreen logout/entry preserves SUPER_ADMIN and ADMIN roles instead of downgrading to customer/cashier
-    assert.ok(posSrc.includes('keepAdminRole'));
+    const logout = posSrc.split('const handleLogout = async () => {')[1].split('\n  };')[0];
+    assert.match(logout, /setCashier\(null\)/);
+    assert.match(logout, /setActivePosSession\(null\)/);
+    assert.doesNotMatch(posSrc, /setUserRole\(|authService\.logout\(/);
 
     // App.tsx and ProfileScreen render AdminProfileView for ADMIN / SUPER_ADMIN on profile
     assert.ok(appSrc.includes('<AdminProfileView'));

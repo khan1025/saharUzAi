@@ -46,6 +46,12 @@ import {
   HelpCircle,
   UserCheck,
   History,
+  Zap,
+  Printer,
+  Palette,
+  ScanBarcode,
+  Search,
+  Bookmark,
 } from 'lucide-react';
 import {
   saharAiClient,
@@ -67,8 +73,13 @@ import { AiCommandCenterPanel } from './AiCommandCenterPanel';
 import { AiTasksAndOpsPanel } from './AiTasksAndOpsPanel';
 import { AiInsightsAndReconcilePanel } from './AiInsightsAndReconcilePanel';
 import { AiKnowledgeCenterPanel } from './AiKnowledgeCenterPanel';
+import { PriceLabelPrintModal } from './PriceLabelPrintModal';
+import { BannerCanvasDesignerModal } from './BannerCanvasDesignerModal';
+import { PosProductBarcodeScannerModal } from './PosProductBarcodeScannerModal';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
+import { db } from '../../services/database';
+import type { Product } from '../../types';
 
 interface AdminAiChatProps {
   initialPrompt?: string;
@@ -184,6 +195,167 @@ const ALL_QUICK_PROMPTS: QuickPromptItem[] = [
     prompt: 'O‘zbekiston Mehnat kodeksining tegishli moddalarini top va tushuntir.',
     cashierAllowed: true,
   },
+  {
+    id: 'low-margin-scan',
+    label: 'Kam marjali tovarlar',
+    prompt: 'Zararda sotilayotgan, kam marjali yoki tannarxi oshgan mahsulotlarni tekshirib, narx oshirish taklifini ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.products.update',
+  },
+  {
+    id: 'banners-list',
+    label: 'Bannerlar',
+    prompt: 'Mavjud reklama bannerlari ro‘yxatini va holatini ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.marketing.use',
+  },
+  {
+    id: 'customer-reviews',
+    label: 'Mijoz sharhlari',
+    prompt: 'Oxirgi javobsiz va past baholi mijoz sharhlarini ko‘rsat, ularga javob tayyorla.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.marketing.use',
+  },
+  {
+    id: 'telegram-brief',
+    label: 'Telegram hisobot',
+    prompt: 'Bugungi savdo, ombor va zararda/kam marjadagi tovarlar hisobotini hozir Telegramimga yubor.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'winback-customers',
+    label: 'Yo‘qolgan mijozlar',
+    prompt: 'Oxirgi 30 kunda xarid qilmagan mijozlarni top va ularni qaytarish uchun xabarnoma qoralamasini tayyorla.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.customers.read',
+  },
+  {
+    id: 'missing-descriptions',
+    label: 'Tavsifi yo‘q tovarlar',
+    prompt: 'Tavsifi yo‘q yoki qisqa mahsulotlarni top va o‘zbekcha hamda ruscha SEO tavsif yozib ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.products.update',
+  },
+  {
+    id: 'expiring-products',
+    label: 'Muddati yaqin',
+    prompt: 'Keyingi 30 kunda muddati tugaydigan yoki o‘tgan mahsulotlarni top va chegirma (markdown) taklifini ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.inventory.read',
+  },
+  {
+    id: 'supplier-po-drafts',
+    label: 'PO buyurtma xati',
+    prompt: 'Kam qolgan tovarlarni ta’minotchi bo‘yicha guruhlab, buyurtma xatlarini tayyorlab ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.suppliers.read',
+  },
+  {
+    id: 'catalog-images-dups',
+    label: 'Rasmsiz / dublikat',
+    prompt: 'Rasmsiz va dublikat mahsulotlarni audit qilib ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.products.update',
+  },
+  {
+    id: 'loyalty-settings',
+    label: 'Cashback & referal',
+    prompt: 'Joriy cashback, referal bonus sozlamalari va faol promo-vaucherlar holatini ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.marketing.use',
+  },
+  {
+    id: 'cashier-backup-audit',
+    label: 'Kassa & backup',
+    prompt: 'Oxirgi 7 kunlik kassir smenalari tafovutlari, bekor qilingan buyurtmalar va zaxira nusxa (backup) holatini tekshir.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'branches-compare',
+    label: 'Filiallar',
+    prompt: 'Barcha filiallarning bugungi savdosi, buyurtmalar soni va o‘rtacha chekini solishtirib ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.sales.read',
+  },
+  {
+    id: 'abc-dead-stock',
+    label: 'ABC & band soatlar',
+    prompt: 'Oxirgi 30 kun bo‘yicha ABC tahlil, eng band soatlar va o‘lik zaxira (muzlagan mablag‘) hisobotini chiqar.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.finance.read',
+  },
+  {
+    id: 'printers-incidents',
+    label: 'Printer & xatolik',
+    prompt: 'Sozlangan printerlar holati va faol tizim xatoliklarini (incidents) tekshir.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'apple-shortcuts',
+    label: 'iPhone Shortcuts',
+    prompt: 'iPhone Apple Shortcuts orqali tezkor ovozli buyruq ulash yo‘riqnomasi va shablonlarini ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'macro-morning',
+    label: 'Ertalabki tekshiruv',
+    prompt: 'Ertalabki tekshiruv: bugungi savdo, kam qolgan tovarlar, muddati yaqin partiyalar va printer/xatoliklar holatini bitta javobda chiqar.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.sales.read',
+  },
+  {
+    id: 'macro-weekly',
+    label: 'Haftalik nazorat',
+    prompt: 'Haftalik nazorat: 7 kunlik savdo, kam marjali tovarlar, o‘lik zaxira, yo‘qolgan mijozlar va ta’minotchi qarzlarini jamlab ber.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.sales.read',
+  },
+  {
+    id: 'store-settings',
+    label: 'Do‘kon sozlamalari',
+    prompt: 'Do‘konning joriy ish vaqti, telefon raqami, manzili va profilaktika rejimi holatini ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'waybill-ocr',
+    label: 'Nakladnoy OCR',
+    prompt: 'Waybill OCR holatini va oxirgi tahlil qilingan nakladnoylarni ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.invoices.manage',
+  },
+  {
+    id: 'terminals-deliveries',
+    label: 'Terminallar & yetkazish',
+    prompt: 'To‘lov terminallari holati, kechikayotgan buyurtmalar va onlayn kuryerlarni ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.orders.read',
+  },
+  {
+    id: 'staff-directory',
+    label: 'Xodimlar & kuryerlar',
+    prompt: 'Kuryerlar va POS xodimlar ro‘yxatini hamda holatlarini ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'cleanup-cloud',
+    label: 'Test tozalash & bulut',
+    prompt: 'Bazadagi test ma’lumotlari soni va bulut sinxronizatsiyasi holatini tekshir.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.system.audit',
+  },
+  {
+    id: 'business-rules',
+    label: 'Biznes qoidalar',
+    prompt: 'AI xotirasidagi doimiy biznes qoidalari va eslatmalarni ko‘rsat.',
+    cashierAllowed: false,
+    requiresPerm: 'ai.knowledge.read',
+  },
 ];
 
 const REPORT_TYPES: Array<{ type: AiReportType; label: string; desc: string }> = [
@@ -218,7 +390,82 @@ const FIELD_LABELS: Record<string, string> = {
   notes: 'Izoh',
   name_uz: 'Nomi (UZ)',
   title: 'Sarlavha',
+  subtitle: 'Tavsif',
+  image: 'Rasm manzili',
+  button_text: 'Tugma matni',
+  discount_label: 'Chegirma nishoni',
+  target_type: 'Havola turi',
+  target_url: 'Havola URL',
+  status: 'Holat',
   supplier: 'Yetkazib beruvchi',
+  nameUz: 'Aksiya nomi',
+  durationHours: 'Davomiyligi (soat)',
+  badgeTextUz: 'Chegirma nishoni',
+  discountType: 'Chegirma turi',
+  text: 'Xabar matni',
+  imageUrl: 'Rasm URL',
+  audience: 'Auditoriya',
+  recipientCount: 'Qabul qiluvchilar soni',
+  bannerId: 'Banner ID',
+  bannerTitle: 'Banner sarlavhasi',
+  testChatId: 'Test chat ID',
+  bundlePrice: 'Kombo narxi (so‘m)',
+  discountPercent: 'Chegirma (%)',
+  badgeUz: 'Nishon matni',
+  categoryId: 'Kategoriya ID',
+  categoryName: 'Kategoriya nomi',
+  isAvailable: 'Sotuvda mavjud',
+  courierId: 'Kuryer ID',
+  courierName: 'Kuryer ismi',
+  reviewId: 'Sharh ID',
+  replyMessage: 'Javob matni',
+  scheduleTimeHHMM: 'Yuborish vaqti (HH:MM)',
+  sendTelegram: 'Telegramga yuborish',
+  enabled: 'Yoqilgan',
+  supplierName: 'Ta’minotchi',
+  sourceType: 'To‘lov manbasi',
+  currentDebt: 'Joriy qarz (so‘m)',
+  remainingAfter: 'Qolgan qarz (so‘m)',
+  category: 'Kategoriya',
+  paymentMethod: 'To‘lov turi',
+  description: 'Izoh',
+  description_uz: 'Tavsif (UZ)',
+  description_ru: 'Tavsif (RU)',
+  brand: 'Brend',
+  customQuery: 'Qidiruv matni',
+  isEnabled: 'Yoqilgan',
+  isActive: 'Faol',
+  defaultEarnPercent: 'Standart keshbek (%)',
+  goldEarnPercent: 'Gold keshbek (%)',
+  silverEarnPercent: 'Silver keshbek (%)',
+  bronzeEarnPercent: 'Bronze keshbek (%)',
+  maxRedeemPercentPerOrder: 'Maks. yechish (%)',
+  minRedeemPoints: 'Min. yechish bali',
+  minPurchaseAmountForEarn: 'Min. xarid summasi',
+  expirationDays: 'Amal qilish muddati (kun)',
+  referrerBonusAmount: 'Taklif qiluvchiga bonus (so‘m)',
+  referredBonusAmount: 'Yangi mijozga bonus (so‘m)',
+  minQualifyingOrderAmount: 'Min. buyurtma summasi (so‘m)',
+  type: 'Turi',
+  note: 'Izoh',
+  orderOrReceipt: 'Buyurtma / chek',
+  receiptNumber: 'Chek raqami',
+  saleId: 'Sotuv ID',
+  chatId: 'Telegram Chat ID',
+  store_name: 'Do‘kon nomi',
+  slogan: 'Shior',
+  support_phone: 'Aloqa telefoni',
+  store_address: 'Do‘kon manzili',
+  delivery_working_hours: 'Yetkazish ish vaqti',
+  working_hours: 'Do‘kon ish vaqti',
+  store_closed_for_maintenance: 'Profilaktika rejimi',
+  jobType: 'Chop etish turi',
+  targetId: 'Maqsad ID',
+  printerName: 'Printer nomi',
+  staffType: 'Xodim turi',
+  staffName: 'Xodim / kuryer',
+  totalCandidates: 'Test yozuvlar soni',
+  content: 'Qoida matni',
 };
 
 const READONLY_ACTION_FIELDS = new Set([
@@ -232,6 +479,21 @@ const READONLY_ACTION_FIELDS = new Set([
   'unit',
   'barcode',
   'branch',
+  'bannerId',
+  'bannerTitle',
+  'recipientCount',
+  'startAt',
+  'endAt',
+  'categoryId',
+  'categoryName',
+  'courierId',
+  'courierName',
+  'reviewId',
+  'orderNumber',
+  'supplierId',
+  'supplierName',
+  'currentDebt',
+  'remainingAfter',
 ]);
 
 function formatRoleLabel(role: string): string {
@@ -274,6 +536,7 @@ interface ActionApprovalCardProps {
   canApprove: boolean;
   onApproved: (updated: AiActionRequest) => void;
   onRejected: (updated: AiActionRequest) => void;
+  onPrintLabels?: (action: AiActionRequest) => void;
 }
 
 const ActionApprovalCard: React.FC<ActionApprovalCardProps> = ({
@@ -281,6 +544,7 @@ const ActionApprovalCard: React.FC<ActionApprovalCardProps> = ({
   canApprove,
   onApproved,
   onRejected,
+  onPrintLabels,
 }) => {
   const { showToast } = useApp();
   const [isEditing, setIsEditing] = useState(false);
@@ -418,11 +682,24 @@ const ActionApprovalCard: React.FC<ActionApprovalCardProps> = ({
       )}
 
       {action.status === 'EXECUTED' && action.approvedByName && (
-        <div className="mt-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            Tasdiqladi: {action.approvedByName} · Hash: <span className="font-mono">{action.payloadHash.slice(0, 8)}</span>
-          </span>
+        <div className="mt-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+          <div className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Tasdiqladi: {action.approvedByName} · Hash: <span className="font-mono">{action.payloadHash.slice(0, 8)}</span>
+            </span>
+          </div>
+          {onPrintLabels &&
+            ['CHANGE_PRICE', 'BULK_PRICE_UPDATE', 'CREATE_PRODUCT', 'UPDATE_PRODUCT'].includes(action.actionType) && (
+              <button
+                type="button"
+                onClick={() => onPrintLabels(action)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                <Printer className="w-3 h-3" />
+                Sennik chop etish
+              </button>
+            )}
         </div>
       )}
 
@@ -520,14 +797,148 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [voiceAutoSend, setVoiceAutoSend] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sahar_ai_voice_autosend') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const voiceAutoSendRef = useRef<boolean>(voiceAutoSend);
+  const handleSendMessageRef = useRef<((textToSend?: string) => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    voiceAutoSendRef.current = voiceAutoSend;
+    try {
+      localStorage.setItem('sahar_ai_voice_autosend', voiceAutoSend ? 'true' : 'false');
+    } catch {
+      // ignore storage errors
+    }
+  }, [voiceAutoSend]);
+
+  const [voiceAutoRead, setVoiceAutoRead] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sahar_ai_voice_autoread') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const lastSpokenMsgIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem('sahar_ai_voice_autoread', voiceAutoRead ? 'true' : 'false');
+    } catch {
+      // ignore storage errors
+    }
+  }, [voiceAutoRead]);
+
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [bookmarkedMsgIds, setBookmarkedMsgIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sahar_ai_bookmarks');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleBookmarkMsg = (msgId: string) => {
+    setBookmarkedMsgIds((prev) => {
+      const next = prev.includes(msgId) ? prev.filter((id) => id !== msgId) : [...prev, msgId];
+      try {
+        localStorage.setItem('sahar_ai_bookmarks', JSON.stringify(next.slice(-200)));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleExportConversationMd = () => {
+    if (messages.length === 0) return;
+    const lines = ['# SAHAR AI — Suhbat eksporti', `Sana: ${new Date().toLocaleString()}`, ''];
+    for (const m of messages) {
+      lines.push(`## ${m.role === 'user' ? 'Admin' : 'SAHAR AI'}`);
+      lines.push(m.content || '');
+      lines.push('');
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sahar-ai-suhbat-${new Date().toISOString().slice(0, 10)}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Suhbat .md fayl sifatida yuklab olindi', 'success');
+  };
 
   // Actions state
   const [pendingActions, setPendingActions] = useState<AiActionRequest[]>([]);
   const [actionHistory, setActionHistory] = useState<AiActionRequest[]>([]);
   const [loadingActions, setLoadingActions] = useState(false);
+  const [labelPrintProducts, setLabelPrintProducts] = useState<Product[]>([]);
+  const [isLabelModalOpen, setIsLabelModalOpen] = useState(false);
+  const [isBannerDesignerOpen, setIsBannerDesignerOpen] = useState(false);
+  const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
+  const [scannedProduct, setScannedProduct] = useState<Product | null>(null);
+
+  const handleOpenPriceLabelsFromAction = (action: AiActionRequest) => {
+    const resolved: Product[] = [];
+    const seen = new Set<string>();
+    const pushWithPrice = (pid: string | undefined, fallbackName?: string, newPrice?: number) => {
+      if (!pid || seen.has(pid)) return;
+      seen.add(pid);
+      const existing = db.getProductById(pid);
+      if (existing) {
+        resolved.push(
+          newPrice && newPrice > 0 ? { ...existing, price: Math.round(newPrice) } : existing
+        );
+      } else if (fallbackName && newPrice && newPrice > 0) {
+        resolved.push({
+          id: pid,
+          name_uz: fallbackName,
+          nameUz: fallbackName,
+          price: Math.round(newPrice),
+          unit: 'dona',
+          stock_quantity: 1,
+          is_available: true,
+        } as Product);
+      }
+    };
+
+    const p = action.editedPayload || action.payload || {};
+    const res = action.executionResult || {};
+    if (action.actionType === 'BULK_PRICE_UPDATE') {
+      const items = Array.isArray(res.updatedProducts)
+        ? res.updatedProducts
+        : Array.isArray(p.items)
+          ? p.items
+          : [];
+      for (const it of items) {
+        pushWithPrice(it.productId || it.id, it.productName || it.name, Number(it.newPrice ?? it.price));
+      }
+    } else {
+      pushWithPrice(
+        res.productId || p.productId,
+        res.name || p.productName || p.name_uz,
+        Number(res.newPrice ?? res.price ?? p.newPrice ?? p.price ?? p.updates?.price)
+      );
+    }
+
+    if (resolved.length === 0) {
+      showToast('Chop etish uchun mahsulot ma’lumoti topilmadi', 'warning');
+      return;
+    }
+    setLabelPrintProducts(resolved);
+    setIsLabelModalOpen(true);
+  };
 
   // Smart Invoices state
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachmentPayload[]>([]);
@@ -986,6 +1397,7 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
       setIsLoading(false);
     }
   };
+  handleSendMessageRef.current = handleSendMessage;
 
   const handleConfirmPersonalMemoryInline = async (memoryId: string, confirm: boolean) => {
     setBusyV2Id(memoryId);
@@ -1124,8 +1536,13 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
           });
           const res = await saharAiClient.transcribeVoice(base64Data, mimeType, 'auto');
           if (res.success && res.transcript) {
-            setInputText((prev) => (prev.trim() ? `${prev.trim()} ${res.transcript}` : res.transcript!));
-            showToast('Ovoz matnga aylantirildi — tekshirib yuboring', 'success');
+            if (voiceAutoSendRef.current && handleSendMessageRef.current) {
+              showToast('Ovozli xabar yuborilmoqda...', 'success');
+              void handleSendMessageRef.current(res.transcript);
+            } else {
+              setInputText((prev) => (prev.trim() ? `${prev.trim()} ${res.transcript}` : res.transcript!));
+              showToast('Ovoz matnga aylantirildi — tekshirib yuboring', 'success');
+            }
           } else {
             showToast(res.error || 'Ovozni tahlil qilib bo‘lmadi', 'warning');
           }
@@ -1141,16 +1558,80 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
     }
   };
 
+  const extractMarkdownTablesAsCsv = (content: string): string | null => {
+    const lines = String(content || '').split(/\r?\n/);
+    const rows: string[] = [];
+    let inTable = false;
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (/^\|.+\|$/.test(line)) {
+        // Skip separator row like |---|---|
+        if (/^\|[\s:|-]+\|$/.test(line)) {
+          inTable = true;
+          continue;
+        }
+        inTable = true;
+        const cells = line
+          .slice(1, -1)
+          .split('|')
+          .map((c) => {
+            const clean = c.trim().replace(/\*\*/g, '').replace(/`/g, '').replace(/"/g, '""');
+            return `"${clean}"`;
+          });
+        rows.push(cells.join(','));
+      } else if (inTable && rows.length > 0) {
+        rows.push('');
+        inTable = false;
+      }
+    }
+    return rows.length >= 2 ? `\uFEFF${rows.join('\n')}` : null;
+  };
+
+  const handleExportMessageCsv = (content: string, msgId: string) => {
+    const csv = extractMarkdownTablesAsCsv(content);
+    if (!csv) {
+      showToast('Bu xabarda eksport qilinadigan jadval topilmadi', 'info');
+      return;
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sahar-ai-jadval-${msgId.slice(-6)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Jadval CSV formatida yuklab olindi', 'success');
+  };
+
   const handleSpeakMessage = async (msgId: string, content: string) => {
     if (!isDigitalAdmin || !content.trim()) return;
     if (audioPlayerRef.current) {
       audioPlayerRef.current.pause();
       audioPlayerRef.current = null;
     }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     if (speakingMsgId === msgId) {
       setSpeakingMsgId(null);
       return;
     }
+    const speakBrowserFallback = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setSpeakingMsgId(null);
+        showToast('Ovozli o‘qish bu brauzerda mavjud emas', 'warning');
+        return;
+      }
+      const plain = content.replace(/[#*_`>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1200);
+      const utter = new SpeechSynthesisUtterance(plain);
+      utter.lang = /[а-яё]/i.test(plain) ? 'ru-RU' : 'uz-UZ';
+      utter.rate = 1.02;
+      utter.onend = () => setSpeakingMsgId(null);
+      utter.onerror = () => setSpeakingMsgId(null);
+      window.speechSynthesis.speak(utter);
+    };
     setSpeakingMsgId(msgId);
     try {
       const res = await saharAiClient.speakVoice(content.slice(0, 1200));
@@ -1158,16 +1639,25 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
         const audio = new Audio(`data:${res.mimeType};base64,${res.audioBase64}`);
         audioPlayerRef.current = audio;
         audio.onended = () => setSpeakingMsgId(null);
-        audio.onerror = () => setSpeakingMsgId(null);
+        audio.onerror = () => speakBrowserFallback();
         await audio.play();
       } else {
-        setSpeakingMsgId(null);
-        showToast(res.error || 'Ovozli o‘qish mavjud emas', 'warning');
+        speakBrowserFallback();
       }
     } catch {
-      setSpeakingMsgId(null);
+      speakBrowserFallback();
     }
   };
+
+  useEffect(() => {
+    if (!voiceAutoRead || !isDigitalAdmin || isLoading) return;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== 'assistant' || last.id === 'welcome-msg' || !last.content?.trim()) return;
+    const key = last.id || `msg-${messages.length - 1}`;
+    if (lastSpokenMsgIdRef.current === key) return;
+    lastSpokenMsgIdRef.current = key;
+    void handleSpeakMessage(key, last.content);
+  }, [messages, voiceAutoRead, isDigitalAdmin, isLoading]);
 
   const handleDownloadReport = async (reportId: string, format: 'csv' | 'xlsx' | 'json' | 'html') => {
     const key = `${reportId}-${format}`;
@@ -1542,8 +2032,64 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
         {/* TAB 1: CHAT */}
         {activeTab === 'chat' && (
           <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-zinc-950 overflow-hidden">
+            {/* Compact chat search, bookmarks & export bar */}
+            <div className="px-3 sm:px-6 py-2 border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center gap-2 bg-zinc-50/70 dark:bg-zinc-900/40 shrink-0">
+              <div className="relative flex-1 max-w-xs">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={chatSearchQuery}
+                  onChange={(e) => setChatSearchQuery(e.target.value)}
+                  placeholder="Suhbat ichida qidirish..."
+                  className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-purple-500"
+                />
+                {chatSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setChatSearchQuery('')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSavedOnly((prev) => !prev)}
+                className={`px-2 py-1 text-[11px] rounded-lg border flex items-center gap-1 cursor-pointer transition-colors ${
+                  showSavedOnly
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                    : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+                title="Faqat saqlangan xabarlarni ko‘rsatish"
+              >
+                <Bookmark className="w-3 h-3" />
+                <span className="hidden sm:inline">Saqlangan</span>
+                {bookmarkedMsgIds.length > 0 && (
+                  <span className="font-mono text-[10px]">({bookmarkedMsgIds.length})</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportConversationMd}
+                className="px-2 py-1 text-[11px] rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1 cursor-pointer ml-auto"
+                title="Butun suhbatni .md fayl qilib yuklab olish"
+              >
+                <Download className="w-3 h-3" />
+                <span className="hidden sm:inline">Eksport</span>
+              </button>
+            </div>
+
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-              {messages.map((msg, index) => {
+              {messages
+                .filter((m, idx) => {
+                  const id = m.id || String(idx);
+                  if (showSavedOnly && !bookmarkedMsgIds.includes(id)) return false;
+                  const q = chatSearchQuery.trim().toLowerCase();
+                  if (q && !String(m.content || '').toLowerCase().includes(q)) return false;
+                  return true;
+                })
+                .map((msg, index) => {
                 const isUser = msg.role === 'user';
                 const prevUserPrompt =
                   index > 0 && messages[index - 1]?.role === 'user'
@@ -1698,6 +2244,7 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
                           canApprove={canApproveActions}
                           onApproved={handleActionUpdatedInChat}
                           onRejected={handleActionUpdatedInChat}
+                          onPrintLabels={handleOpenPriceLabelsFromAction}
                         />
                       )}
 
@@ -2257,18 +2804,42 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
                         {!isUser && (
                           <div className="flex items-center gap-1">
                             {isDigitalAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleSpeakMessage(msg.id || String(index), msg.content)}
-                                className={`p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer ${
-                                  speakingMsgId === (msg.id || String(index))
-                                    ? 'text-purple-600 dark:text-purple-400'
-                                    : 'text-zinc-400'
-                                }`}
-                                title="Ovozli tinglash (TTS)"
-                              >
-                                <Volume2 className="w-3 h-3" />
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSpeakMessage(msg.id || String(index), msg.content)}
+                                  className={`p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer ${
+                                    speakingMsgId === (msg.id || String(index))
+                                      ? 'text-purple-600 dark:text-purple-400'
+                                      : 'text-zinc-400'
+                                  }`}
+                                  title="Ovozli tinglash (TTS)"
+                                >
+                                  <Volume2 className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBookmarkMsg(msg.id || String(index))}
+                                  className={`p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer ${
+                                    bookmarkedMsgIds.includes(msg.id || String(index))
+                                      ? 'text-amber-500'
+                                      : 'text-zinc-400 hover:text-amber-500'
+                                  }`}
+                                  title="Muhim xabarni saqlash"
+                                >
+                                  <Bookmark className="w-3 h-3" />
+                                </button>
+                                {extractMarkdownTablesAsCsv(msg.content) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleExportMessageCsv(msg.content, msg.id || String(index))}
+                                    className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+                                    title="Jadvalni CSV qilib yuklab olish"
+                                  >
+                                    <FileSpreadsheet className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </>
                             )}
                             {msg.isError && prevUserPrompt && (
                               <button
@@ -2445,6 +3016,77 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
                 className="hidden"
               />
 
+              {scannedProduct && (
+                <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1.5 text-xs">
+                  <ScanBarcode className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate max-w-[180px]">
+                    {scannedProduct.name_uz || scannedProduct.nameUz}
+                  </span>
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    {Number(scannedProduct.price || 0).toLocaleString()} so‘m
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name = scannedProduct.name_uz || scannedProduct.nameUz;
+                        setInputText(`"${name}" (ID: ${scannedProduct.id}, narxi: ${scannedProduct.price}) narxini `);
+                        setScannedProduct(null);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-purple-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                    >
+                      Narx
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name = scannedProduct.name_uz || scannedProduct.nameUz;
+                        const hidden = scannedProduct.is_available === false;
+                        void handleSendMessage(
+                          hidden
+                            ? `"${name}" (ID: ${scannedProduct.id}) mahsulotini sotuvga qaytar.`
+                            : `"${name}" (ID: ${scannedProduct.id}) mahsulotini sotuvdan yashir.`
+                        );
+                        setScannedProduct(null);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-purple-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                    >
+                      Yashir / ko‘rsat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name = scannedProduct.name_uz || scannedProduct.nameUz;
+                        void handleSendMessage(`"${name}" (ID: ${scannedProduct.id}) uchun rasm qidirib taklif tayyorla.`);
+                        setScannedProduct(null);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-purple-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                    >
+                      Rasm top
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLabelPrintProducts([scannedProduct]);
+                        setIsLabelModalOpen(true);
+                        setScannedProduct(null);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-purple-500 text-zinc-700 dark:text-zinc-200 cursor-pointer"
+                    >
+                      Sennik
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScannedProduct(null)}
+                      className="p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                      title="Yopish"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -2476,25 +3118,105 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
                 )}
 
                 {isDigitalAdmin && (
-                  <button
-                    type="button"
-                    disabled={isLoading || transcribingVoice}
-                    onClick={handleToggleVoiceRecord}
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-colors ${
-                      isRecordingVoice
-                        ? 'border-red-500 bg-red-600 text-white animate-pulse'
-                        : 'border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-                    }`}
-                    title={isRecordingVoice ? 'Yozishni to‘xtatish' : 'Ovozli xabar (UZ/RU)'}
-                  >
-                    {transcribingVoice ? (
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                    ) : isRecordingVoice ? (
-                      <Square className="w-3.5 h-3.5" />
-                    ) : (
-                      <Mic className="w-4 h-4" />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isLoading || transcribingVoice}
+                      onClick={handleToggleVoiceRecord}
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors ${
+                        isRecordingVoice
+                          ? 'border-red-500 bg-red-600 text-white animate-pulse'
+                          : 'border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                      title={
+                        isRecordingVoice
+                          ? 'Yozishni to‘xtatish'
+                          : voiceAutoSend
+                            ? 'Ovozli xabar (avto-yuborish YOQIQ)'
+                            : 'Ovozli xabar (UZ/RU)'
+                      }
+                    >
+                      {transcribingVoice ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      ) : isRecordingVoice ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <Mic className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceAutoSend((prev) => {
+                          const next = !prev;
+                          showToast(
+                            next
+                              ? 'Ovozli xabarlarni avto-yuborish yoqildi'
+                              : 'Ovozli xabarlar avval matn maydoniga tushadi',
+                            'info'
+                          );
+                          return next;
+                        });
+                      }}
+                      className={`h-10 px-2 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+                        voiceAutoSend
+                          ? 'border-amber-500/70 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+                          : 'border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 dark:text-zinc-500'
+                      }`}
+                      title={
+                        voiceAutoSend
+                          ? 'Hands-free avto-yuborish: YOQIQ (bosib o‘chirish)'
+                          : 'Hands-free avto-yuborish: O‘CHIQ (bosib yoqish)'
+                      }
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceAutoRead((prev) => {
+                          const next = !prev;
+                          showToast(
+                            next
+                              ? 'AI javoblarini ovozli avto-o‘qish yoqildi'
+                              : 'AI javoblarini avto-o‘qish o‘chirildi',
+                            'info'
+                          );
+                          return next;
+                        });
+                      }}
+                      className={`h-10 px-2 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+                        voiceAutoRead
+                          ? 'border-purple-500/70 bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
+                          : 'border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 dark:text-zinc-500'
+                      }`}
+                      title={
+                        voiceAutoRead
+                          ? 'Avto-o‘qish (TTS): YOQIQ (bosib o‘chirish)'
+                          : 'Avto-o‘qish (TTS): O‘CHIQ (bosib yoqish)'
+                      }
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => setIsBannerDesignerOpen(true)}
+                      className="w-10 h-10 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors"
+                      title="Bepul banner dizayneri (1200×600 PNG)"
+                    >
+                      <Palette className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => setIsBarcodeScannerOpen(true)}
+                      className="w-10 h-10 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors"
+                      title="Shtrix-kod skanerlab AI orqali boshqarish"
+                    >
+                      <ScanBarcode className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
 
                 <div className="flex-1 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-300 dark:border-zinc-700 focus-within:border-purple-500 p-2">
@@ -2615,6 +3337,7 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
                     canApprove={canApproveActions}
                     onApproved={() => loadActions()}
                     onRejected={() => loadActions()}
+                    onPrintLabels={handleOpenPriceLabelsFromAction}
                   />
                 ))
               )}
@@ -3164,6 +3887,38 @@ export const AdminAiChat: React.FC<AdminAiChatProps> = ({
           </div>
         )}
       </div>
+
+      <PriceLabelPrintModal
+        isOpen={isLabelModalOpen}
+        onClose={() => setIsLabelModalOpen(false)}
+        productsToPrint={labelPrintProducts}
+        showToast={showToast}
+      />
+
+      <BannerCanvasDesignerModal
+        isOpen={isBannerDesignerOpen}
+        onClose={() => setIsBannerDesignerOpen(false)}
+        showToast={showToast}
+        onBannerUploaded={({ url, title, subtitle, discountLabel, buttonText }) => {
+          void handleSendMessage(
+            `Mana shu tayyor rasm bilan reklama banner yarat: sarlavha "${title}", rasm "${url}", chegirma "${discountLabel}", tavsif "${subtitle}", tugma "${buttonText}", holati INACTIVE`
+          );
+        }}
+      />
+
+      <PosProductBarcodeScannerModal
+        isOpen={isBarcodeScannerOpen}
+        onClose={() => setIsBarcodeScannerOpen(false)}
+        onProductScanned={(product) => {
+          setScannedProduct(product);
+          setIsBarcodeScannerOpen(false);
+          showToast(`Skanerlandi: ${product.name_uz || product.nameUz}`, 'success');
+          return { success: true };
+        }}
+        notify={(msg, type) =>
+          showToast(msg, type === 'error' ? 'warning' : type || 'info')
+        }
+      />
     </div>
   );
 };

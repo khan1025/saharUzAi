@@ -193,3 +193,17 @@ variable "cloud_run_invoker_members" {
     error_message = "Every entry in cloud_run_invoker_members must be an explicit user:, serviceAccount:, group:, or domain: IAM principal."
   }
 }
+
+# --- Monitoring & Alerting ---
+variable "enable_monitoring_alerts" {
+  description = "Set true once staging is deployed and monitoring_alert_email (or budget_alert_email) is configured."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_alert_email" {
+  description = "Optional email for Cloud Monitoring uptime & operational alerts (falls back to budget_alert_email when empty)."
+  type        = string
+  default     = ""
+}
+

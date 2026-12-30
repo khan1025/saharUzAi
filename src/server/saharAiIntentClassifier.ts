@@ -21,13 +21,41 @@ export interface ClassifiedMessage {
     actionHint?:
       | 'CHANGE_PRICE'
       | 'CREATE_PRODUCT'
+      | 'UPDATE_PRODUCT'
+      | 'BULK_PRICE_UPDATE'
       | 'INVENTORY_INBOUND'
       | 'INVENTORY_WRITEOFF'
       | 'CHANGE_ORDER_STATUS'
       | 'CREATE_PROMO_CODE'
       | 'ADJUST_CASHBACK'
       | 'PREPARE_SUPPLIER_PO'
-      | 'PREPARE_MARKETING_CAMPAIGN';
+      | 'PREPARE_MARKETING_CAMPAIGN'
+      | 'CREATE_BANNER'
+      | 'UPDATE_BANNER'
+      | 'DELETE_BANNER'
+      | 'CREATE_FLASH_SALE'
+      | 'SEND_TELEGRAM_BROADCAST'
+      | 'CREATE_BUNDLE'
+      | 'CREATE_CATEGORY'
+      | 'UPDATE_CATEGORY'
+      | 'TOGGLE_PRODUCT_AVAILABILITY'
+      | 'ASSIGN_COURIER'
+      | 'UPDATE_DELIVERY_CONFIG'
+      | 'MODERATE_REVIEW'
+      | 'CONFIGURE_DAILY_BRIEFING'
+      | 'PAY_SUPPLIER_DEBT'
+      | 'CREATE_EXPENSE_FROM_DOC'
+      | 'FIND_PRODUCT_IMAGE_SUGGESTIONS'
+      | 'UPDATE_CASHBACK_SETTINGS'
+      | 'UPDATE_REFERRAL_SETTINGS'
+      | 'CREATE_SYSTEM_BACKUP'
+      | 'RECORD_RETURN_DOC'
+      | 'SEND_DIRECT_TELEGRAM_MESSAGE'
+      | 'UPDATE_STORE_SETTINGS'
+      | 'TRIGGER_PRINT_JOB'
+      | 'UPDATE_STAFF_STATUS'
+      | 'CLEANUP_TEST_DATA'
+      | 'SAVE_BUSINESS_RULE';
   };
   isFollowUp: boolean;
   suggestedFollowUps: string[];
@@ -297,9 +325,10 @@ export function classifyIntentAndContext(messages: ChatMessagePayload[]): Classi
     suggestedFollowUps = ['U qachon tugagan?', 'Tarixda O‘zbekistonning o‘rni', 'Qiziqarli tarixiy faktlar'];
   } else if (
     intent === 'OTHER' &&
-    (/(sun'iy\s*intellekt|\bai\b|machine\s*learning|kelajakda\s*qaysi\s*kasb|ai\s*texnologiy|neyron\s*tarmoq|kvant\s*kompyuter|blokcheyn)/i.test(
+    /(sun'iy\s*intellekt|\bai\b|machine\s*learning|kelajakda\s*qaysi\s*kasb|ai\s*texnologiy|neyron\s*tarmoq|kvant\s*kompyuter|blokcheyn)/i.test(
       normLower
-    ))
+    ) &&
+    !/(biznes\s*qoida|doimiy\s*qoida|ai\s*xotira|xotirasidagi|xotiradagi|tizim\s*siyosat|eslab\s*qol)/i.test(normLower)
   ) {
     intent = 'TECHNOLOGY';
     isSaharBusiness = false;
@@ -443,6 +472,14 @@ export function classifyIntentAndContext(messages: ChatMessagePayload[]): Classi
     isSaharBusiness = true;
     needsTools = false;
     suggestedFollowUps = ['Reels uchun ssenariy', 'Chegirmalar haqida post', 'Keshbek haqida post'];
+  } else if (
+    intent === 'OTHER' &&
+    /(youtube|ssenariy|сценарий|video\s*reja|script\s+for|kontent\s*reja|marketing\s*maslahat|marketing\s*strategiya)/i.test(lower)
+  ) {
+    intent = 'WRITING';
+    isSaharBusiness = false;
+    needsTools = false;
+    suggestedFollowUps = ['Qisqaroq hook varianti', 'Call-to-action qo‘shish', '3 ta sarlavha g‘oyasi'];
   }
 
   // =========================================================================
@@ -535,7 +572,7 @@ export function classifyIntentAndContext(messages: ChatMessagePayload[]): Classi
   } else if (
     intent === 'OTHER' &&
     (lower.includes('vazifa') ||
-      lower.includes('eslatma') ||
+      (lower.includes('eslatma') && !/(qoida|eslab\s*qol|biznes\s*qoida|xotira)/i.test(normLower)) ||
       lower.includes('zadacha') ||
       lower.includes('напомни') ||
       lower.includes('создай задачу'))
@@ -606,6 +643,11 @@ export function classifyIntentAndContext(messages: ChatMessagePayload[]): Classi
         lower.includes('narx tarix') ||
         lower.includes('narxni tikla') ||
         lower.includes('narxni qaytar') ||
+        lower.includes('kam marja') ||
+        lower.includes('past marja') ||
+        lower.includes('zararda') ||
+        lower.includes('tannarxi oshgan') ||
+        lower.includes('marja tekshir') ||
         percentage !== undefined))
   ) {
     intent = 'PRICE_MANAGER';
@@ -626,20 +668,109 @@ export function classifyIntentAndContext(messages: ChatMessagePayload[]): Classi
       ((normLower.includes('hisobdan chiqar') || normLower.includes('write-off') || normLower.includes('writeoff') || normLower.includes('spisaniye')) && amount !== undefined) ||
       ((normLower.includes('keshbek') || normLower.includes('cashback')) && (normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes('ber') || normLower.includes('ayir') || normLower.includes('tuzat'))) ||
       (normLower.includes('buyurtma') && (normLower.includes('status') || normLower.includes('holat')) && (normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('qil'))) ||
-      ((normLower.includes('yetkazib beruvchi') || normLower.includes("ta'minotchi") || normLower.includes('taminotchi')) && (normLower.includes('buyurtma') || normLower.includes('po ')) && (normLower.includes('yarat') || normLower.includes('tayyorla'))))
+      ((normLower.includes('yetkazib beruvchi') || normLower.includes("ta'minotchi") || normLower.includes('taminotchi')) && (normLower.includes('buyurtma') || normLower.includes('po ')) && (normLower.includes('yarat') || normLower.includes('tayyorla'))) ||
+      ((normLower.includes('banner') || normLower.includes('баннер')) && (normLower.includes('yarat') || normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes('tayyorla') || normLower.includes('qil') || normLower.includes('создай') || normLower.includes('yangila') || normLower.includes('tahrirla') || normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('yoq') || normLower.includes("o'chir") || normLower.includes('ochir') || normLower.includes('yop') || normLower.includes('faol') || normLower.includes("ro'yxat") || normLower.includes('royxat') || normLower.includes('удали') || normLower.includes('обнови'))) ||
+      ((normLower.includes('flash sale') || normLower.includes('flash-sale') || normLower.includes('tezkor aksiya') || normLower.includes('flesh seyl') || normLower.includes('флеш сейл')) && (normLower.includes('yarat') || normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes('boshla') || normLower.includes('yoq') || normLower.includes('qil') || normLower.includes('tayyorla') || normLower.includes('создай'))) ||
+      ((normLower.includes('telegram') || normLower.includes('rassilka') || normLower.includes('xabarnoma') || normLower.includes('рассылк')) && (normLower.includes('yubor') || normLower.includes("jo'nat") || normLower.includes('jonat') || normLower.includes('tarqat') || normLower.includes('tayyorla') || normLower.includes('отправ'))) ||
+      ((normLower.includes('kombo') || normLower.includes("to'plam") || normLower.includes('toplam') || normLower.includes('bundle') || normLower.includes('komplekt') || normLower.includes('комбо')) && (normLower.includes('yarat') || normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes('qil') || normLower.includes('tayyorla') || normLower.includes("ro'yxat") || normLower.includes('royxat') || normLower.includes('создай'))) ||
+      ((normLower.includes('kategoriya') || normLower.includes("bo'lim") || normLower.includes('bolim') || normLower.includes('категори')) && (normLower.includes('yarat') || normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes('tahrirla') || normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('yashir') || normLower.includes('создай'))) ||
+      ((normLower.includes('mahsulot') || normLower.includes('tovar')) && (normLower.includes('yashir') || normLower.includes('sotuvdan ol') || normLower.includes('sotuvga chiqar') || normLower.includes('sotuvga qaytar') || normLower.includes('спрячь') || normLower.includes('скрой'))) ||
+      ((normLower.includes('kuryer') || normLower.includes('курьер')) && (normLower.includes('biriktir') || normLower.includes('tayinla') || normLower.includes('ber') || normLower.includes('topshir') || normLower.includes('назнач') || normLower.includes("ro'yxat") || normLower.includes('royxat'))) ||
+      ((normLower.includes('yetkazib berish') || normLower.includes('dostavka') || normLower.includes('доставк')) && (normLower.includes('narx') || normLower.includes('tarif') || normLower.includes('bepul') || normLower.includes('chegara') || normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('qil'))) ||
+      ((normLower.includes('sharh') || normLower.includes('otziv') || normLower.includes('izoh') || normLower.includes('отзыв')) && (normLower.includes('yomon') || normLower.includes('javob') || normLower.includes('yashir') || normLower.includes("o'chir") || normLower.includes('spam') || normLower.includes('tekshir') || normLower.includes("ko'rsat") || normLower.includes('korsat') || normLower.includes('javobsiz'))) ||
+      ((normLower.includes('brifing') || normLower.includes('hisobot')) && (normLower.includes('telegram') || normLower.includes('har kuni') || normLower.includes('ertalab') || normLower.includes('kechqurun') || normLower.includes('avtomatik'))) ||
+      ((normLower.includes("ta'minotchi") || normLower.includes('taminotchi') || normLower.includes('yetkazib beruvchi') || normLower.includes('firma')) && (normLower.includes('qarz') || normLower.includes("to'la") || normLower.includes('tola') || normLower.includes('yop'))) ||
+      ((normLower.includes('xarajat') || normLower.includes('svet') || normLower.includes('elektr') || normLower.includes('ijara') || normLower.includes('arenda') || normLower.includes('kommunal')) && (normLower.includes("to'la") || normLower.includes('tola') || normLower.includes('yoz') || normLower.includes('kirit') || normLower.includes("qo'sh") || normLower.includes('qosh') || amount !== undefined)) ||
+      ((normLower.includes("yo'qolgan") || normLower.includes('yoqolgan') || normLower.includes('uxlab qolgan') || normLower.includes('qaytarish kampaniya') || normLower.includes('win-back') || normLower.includes('xarid qilmagan')) && normLower.includes('mijoz')) ||
+      ((normLower.includes('tavsif') || normLower.includes('opisanie') || normLower.includes('seo')) && (normLower.includes("yo'q") || normLower.includes('yoq') || normLower.includes('kam') || normLower.includes("to'ldir") || normLower.includes('toldir') || normLower.includes('yoz'))) ||
+      (normLower.includes('csv') || (normLower.includes('excel') && normLower.includes('narx'))) ||
+      (normLower.includes('zaxira nusxa') || normLower.includes('backup') || normLower.includes('bekap') || normLower.includes('бэкап')) ||
+      (normLower.includes('referal') || normLower.includes('referral') || normLower.includes("do'stini taklif") || normLower.includes('реферал')) ||
+      (normLower.includes('rasm qidir') || normLower.includes('rasmsiz') || normLower.includes('rasm top') || normLower.includes('dublikat') || normLower.includes('duplikat')) ||
+      ((normLower.includes('vaucher') || normLower.includes('voucher') || normLower.includes('ваучер')) && (normLower.includes('yarat') || normLower.includes('och') || normLower.includes("qo'sh") || normLower.includes('qosh') || normLower.includes("ro'yxat") || normLower.includes('holat'))) ||
+      ((normLower.includes('buyurtma xat') || normLower.includes('po ')) && (normLower.includes('tayyorla') || normLower.includes('guruh') || normLower.includes('ta\'minotchi') || normLower.includes('taminotchi'))) ||
+      ((normLower.includes('kassir') || normLower.includes('smena') || normLower.includes('kassa')) && (normLower.includes('tafovut') || normLower.includes('bekor') || normLower.includes('audit') || normLower.includes('tekshir'))) ||
+      ((normLower.includes('qaytar') || normLower.includes('vozvrat') || normLower.includes('возврат')) && (normLower.includes('buyurtma') || normLower.includes('chek') || normLower.includes('nuqson') || normLower.includes('hujjat') || amount !== undefined)) ||
+      ((normLower.includes('filial') || normLower.includes('branch')) && (normLower.includes('solishtir') || normLower.includes('taqqos') || normLower.includes('hisobot'))) ||
+      (normLower.includes('abc') || normLower.includes("o'lik zaxira") || normLower.includes('olik zaxira') || normLower.includes('eng band soat') || normLower.includes('pik soat') || normLower.includes('dead stock')) ||
+      (normLower.includes('printer') || normLower.includes('incident') || normLower.includes('apple shortcut') || normLower.includes('siri') || normLower.includes('iphone ovoz')) ||
+      (normLower.includes('ertalabki tekshiruv') || normLower.includes('haftalik nazorat') || normLower.includes('makro')) ||
+      ((normLower.includes('ish vaqti') || normLower.includes('profilaktika') || normLower.includes("do'kon sozlama") || normLower.includes('dokon sozlama') || normLower.includes('telefon raqam')) && (normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('qil') || normLower.includes('yoq') || normLower.includes("o'chir") || normLower.includes('ochir') || normLower.includes("ko'rsat") || normLower.includes('korsat'))) ||
+      (normLower.includes('shaxsiy telegram') || (normLower.includes('mijoz') && (normLower.includes('deb yoz') || normLower.includes('xabar yubor')))) ||
+      (normLower.includes('terminal') || normLower.includes('waybill') || normLower.includes('ocr')) ||
+      (normLower.includes('chop et') || normLower.includes('test chek') || normLower.includes('print qil')) ||
+      (normLower.includes('test ma') && (normLower.includes('tozala') || normLower.includes('uchir') || normLower.includes("o'chir") || normLower.includes('tekshir'))) ||
+      (normLower.includes('bulut sinxron') || normLower.includes('cloud sync')) ||
+      ((normLower.includes('kuryer') || normLower.includes('kassir') || normLower.includes('xodim')) && (normLower.includes("ro'yxat") || normLower.includes('royxat') || normLower.includes('blokla') || normLower.includes('faol') || normLower.includes('ishdan'))) ||
+      ((normLower.includes('qoida') || normLower.includes('eslatma')) && (normLower.includes('saqla') || normLower.includes('eslab qol') || normLower.includes("ko'rsat") || normLower.includes('korsat') || normLower.includes('past qilma'))))
   ) {
     intent = 'ACTION_REQUEST';
     isSaharBusiness = true;
     needsTools = true;
-    if (normLower.includes('narx')) actionHint = 'CHANGE_PRICE';
-    else if (normLower.includes('promo')) actionHint = 'CREATE_PROMO_CODE';
+    if (normLower.includes('banner') || normLower.includes('баннер')) {
+      if (normLower.includes("o'chir") || normLower.includes('ochir') || normLower.includes('удали')) {
+        actionHint = normLower.includes('butunlay') || normLower.includes('удали') ? 'DELETE_BANNER' : 'UPDATE_BANNER';
+      } else if (normLower.includes('yangila') || normLower.includes('tahrirla') || normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('yoq') || normLower.includes('yop') || normLower.includes('faol') || normLower.includes('обнови')) {
+        actionHint = 'UPDATE_BANNER';
+      } else {
+        actionHint = 'CREATE_BANNER';
+      }
+    } else if (normLower.includes('flash sale') || normLower.includes('flash-sale') || normLower.includes('tezkor aksiya') || normLower.includes('flesh seyl') || normLower.includes('флеш сейл')) {
+      actionHint = 'CREATE_FLASH_SALE';
+    } else if ((normLower.includes("ta'minotchi") || normLower.includes('taminotchi') || normLower.includes('yetkazib beruvchi') || normLower.includes('firma')) && (normLower.includes('qarz') || normLower.includes("to'la") || normLower.includes('tola') || normLower.includes('yop'))) {
+      actionHint = 'PAY_SUPPLIER_DEBT';
+    } else if (normLower.includes('xarajat') || normLower.includes('svet') || normLower.includes('elektr') || normLower.includes('ijara') || normLower.includes('arenda') || normLower.includes('kommunal')) {
+      actionHint = 'CREATE_EXPENSE_FROM_DOC';
+    } else if (normLower.includes('kombo') || normLower.includes("to'plam") || normLower.includes('toplam') || normLower.includes('bundle') || normLower.includes('komplekt') || normLower.includes('комбо')) {
+      actionHint = 'CREATE_BUNDLE';
+    } else if (normLower.includes('kategoriya') || normLower.includes("bo'lim") || normLower.includes('bolim') || normLower.includes('категори')) {
+      actionHint = normLower.includes('tahrirla') || normLower.includes("o'zgartir") || normLower.includes('ozgartir') || normLower.includes('yashir') ? 'UPDATE_CATEGORY' : 'CREATE_CATEGORY';
+    } else if (normLower.includes('kuryer') || normLower.includes('курьер')) {
+      actionHint = 'ASSIGN_COURIER';
+    } else if (normLower.includes('yetkazib berish') || normLower.includes('dostavka') || normLower.includes('доставк')) {
+      actionHint = 'UPDATE_DELIVERY_CONFIG';
+    } else if (normLower.includes('sharh') || normLower.includes('otziv') || normLower.includes('отзыв')) {
+      actionHint = 'MODERATE_REVIEW';
+    } else if ((normLower.includes('brifing') || normLower.includes('hisobot')) && (normLower.includes('telegram') || normLower.includes('har kuni') || normLower.includes('ertalab') || normLower.includes('kechqurun') || normLower.includes('avtomatik'))) {
+      actionHint = 'CONFIGURE_DAILY_BRIEFING';
+    } else if (normLower.includes('telegram') || normLower.includes('rassilka') || normLower.includes('xabarnoma') || normLower.includes("yo'qolgan mijoz") || normLower.includes('xarid qilmagan') || normLower.includes('win-back') || normLower.includes('рассылк')) {
+      actionHint = 'SEND_TELEGRAM_BROADCAST';
+    } else if (normLower.includes('ish vaqti') || normLower.includes('profilaktika') || normLower.includes("do'kon sozlama") || normLower.includes('dokon sozlama')) {
+      actionHint = 'UPDATE_STORE_SETTINGS';
+    } else if (normLower.includes('shaxsiy telegram') || (normLower.includes('mijoz') && (normLower.includes('deb yoz') || normLower.includes('xabar yubor')))) {
+      actionHint = 'SEND_DIRECT_TELEGRAM_MESSAGE';
+    } else if (normLower.includes('chop et') || normLower.includes('test chek') || normLower.includes('print qil')) {
+      actionHint = 'TRIGGER_PRINT_JOB';
+    } else if (normLower.includes('test ma') && (normLower.includes('tozala') || normLower.includes("o'chir"))) {
+      actionHint = 'CLEANUP_TEST_DATA';
+    } else if ((normLower.includes('qoida') || normLower.includes('eslab qol')) && (normLower.includes('saqla') || normLower.includes('past qilma') || normLower.includes('eslab qol'))) {
+      actionHint = 'SAVE_BUSINESS_RULE';
+    } else if ((normLower.includes('kuryer') || normLower.includes('kassir') || normLower.includes('xodim')) && (normLower.includes('blokla') || normLower.includes('faol') || normLower.includes('ishdan'))) {
+      actionHint = 'UPDATE_STAFF_STATUS';
+    } else if (normLower.includes('zaxira nusxa') || normLower.includes('backup') || normLower.includes('bekap') || normLower.includes('бэкап')) {
+      actionHint = 'CREATE_SYSTEM_BACKUP';
+    } else if ((normLower.includes('qaytar') || normLower.includes('vozvrat') || normLower.includes('возврат')) && (normLower.includes('buyurtma') || normLower.includes('chek') || normLower.includes('nuqson') || normLower.includes('hujjat'))) {
+      actionHint = 'RECORD_RETURN_DOC';
+    } else if (normLower.includes('referal') || normLower.includes('referral') || normLower.includes("do'stini taklif") || normLower.includes('реферал')) {
+      actionHint = 'UPDATE_REFERRAL_SETTINGS';
+    } else if (normLower.includes('rasm qidir') || normLower.includes('rasmsiz') || normLower.includes('rasm top') || normLower.includes('dublikat') || normLower.includes('duplikat')) {
+      actionHint = 'FIND_PRODUCT_IMAGE_SUGGESTIONS';
+    } else if ((normLower.includes('cashback') || normLower.includes('keshbek') || normLower.includes('bonus')) && (normLower.includes('foiz') || normLower.includes('sozlama') || normLower.includes('qoida') || normLower.includes("o'zgartir") || normLower.includes('ozgartir'))) {
+      actionHint = 'UPDATE_CASHBACK_SETTINGS';
+    } else if (normLower.includes('muddati') || normLower.includes('yaroqlilik') || normLower.includes('markdown') || normLower.includes('срок годности')) {
+      actionHint = 'BULK_PRICE_UPDATE';
+    } else if (normLower.includes('tavsif') || normLower.includes('seo') || normLower.includes('описани')) {
+      actionHint = 'UPDATE_PRODUCT';
+    } else if (normLower.includes('yashir') || normLower.includes('sotuvdan ol') || normLower.includes('sotuvga chiqar') || normLower.includes('sotuvga qaytar') || normLower.includes('спрячь') || normLower.includes('скрой')) {
+      actionHint = 'TOGGLE_PRODUCT_AVAILABILITY';
+    } else if (normLower.includes('narx')) actionHint = 'CHANGE_PRICE';
+    else if (normLower.includes('promo') || normLower.includes('vaucher') || normLower.includes('voucher') || normLower.includes('ваучер')) actionHint = 'CREATE_PROMO_CODE';
     else if (normLower.includes('hisobdan chiqar') || normLower.includes('write')) actionHint = 'INVENTORY_WRITEOFF';
     else if (normLower.includes('kirim') || normLower.includes('nakladnoy')) actionHint = 'INVENTORY_INBOUND';
     else if (normLower.includes('keshbek') || normLower.includes('cashback')) actionHint = 'ADJUST_CASHBACK';
     else if (normLower.includes('status') || normLower.includes('holat')) actionHint = 'CHANGE_ORDER_STATUS';
-    else if (normLower.includes('yetkazib') || normLower.includes("ta'minotchi")) actionHint = 'PREPARE_SUPPLIER_PO';
+    else if (normLower.includes('yetkazib') || normLower.includes("ta'minotchi") || normLower.includes('taminotchi') || normLower.includes('buyurtma xati') || normLower.includes('po ')) actionHint = 'PREPARE_SUPPLIER_PO';
     else actionHint = 'CREATE_PRODUCT';
-
     suggestedFollowUps = ['Kutilayotgan amallarni ko‘rish', 'Bugungi savdo', 'Ombor qoldig‘i'];
   }
 

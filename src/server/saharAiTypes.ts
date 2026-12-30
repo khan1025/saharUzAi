@@ -72,6 +72,9 @@ export type AiIntent =
   | 'OTHER';
 
 export type AiPermission =
+  | 'ai.invoices.manage'
+  | 'ai.knowledge.read'
+  | 'ai.knowledge.manage'
   | 'ai.sales.read'
   | 'ai.finance.read'
   | 'ai.inventory.read'
@@ -133,7 +136,31 @@ export type AiActionType =
   | 'CLOSE_POS_SHIFT'
   | 'CONFIRM_SHIFT_HANDOVER'
   | 'CREATE_EXPENSE_FROM_DOC'
-  | 'RECORD_RETURN_DOC';
+  | 'RECORD_RETURN_DOC'
+  | 'CREATE_BANNER'
+  | 'UPDATE_BANNER'
+  | 'DELETE_BANNER'
+  | 'CREATE_FLASH_SALE'
+  | 'SEND_TELEGRAM_BROADCAST'
+  | 'CREATE_BUNDLE'
+  | 'CREATE_CATEGORY'
+  | 'UPDATE_CATEGORY'
+  | 'TOGGLE_PRODUCT_AVAILABILITY'
+  | 'ASSIGN_COURIER'
+  | 'UPDATE_DELIVERY_CONFIG'
+  | 'MODERATE_REVIEW'
+  | 'CONFIGURE_DAILY_BRIEFING'
+  | 'PAY_SUPPLIER_DEBT'
+  | 'FIND_PRODUCT_IMAGE_SUGGESTIONS'
+  | 'UPDATE_CASHBACK_SETTINGS'
+  | 'UPDATE_REFERRAL_SETTINGS'
+  | 'CREATE_SYSTEM_BACKUP'
+  | 'SEND_DIRECT_TELEGRAM_MESSAGE'
+  | 'UPDATE_STORE_SETTINGS'
+  | 'TRIGGER_PRINT_JOB'
+  | 'UPDATE_STAFF_STATUS'
+  | 'CLEANUP_TEST_DATA'
+  | 'SAVE_BUSINESS_RULE';
 
 export type AiActionStatus =
   | 'PENDING'

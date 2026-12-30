@@ -4,21 +4,12 @@
  * Target Bot: @saharUz_bot
  */
 
-import dns from 'node:dns';
 import {
   BotSendMessageOptions,
   BotEditMessageOptions,
   TelegramMessage,
 } from './types';
 
-// Prioritize IPv4 for Telegram Bot API DNS resolution in container environments
-try {
-  if (typeof (dns as any).setDefaultResultOrder === 'function') {
-    (dns as any).setDefaultResultOrder('ipv4first');
-  }
-} catch {
-  // safe fallback
-}
 
 export class TelegramBotService {
   private simulationListeners: Array<(msg: BotSendMessageOptions) => void> = [];

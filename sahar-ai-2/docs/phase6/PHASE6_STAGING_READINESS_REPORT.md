@@ -1,8 +1,8 @@
 # SAHAR AI 2.0 — Phase 6 Staging Readiness & Live Acceptance Preparation Report
 
-**Date:** 2026-12-25  
-**Scope:** Strictly `/sahar-ai-2/` — **Documentation, Inspection, and Planning ONLY**  
-**Boundaries Verified:** Zero edits to application source code, configuration, Terraform, Dockerfiles, migrations `0000`–`0013`, or SAHAR.UZ production systems. Zero cloud resources provisioned, zero deployments executed, zero migrations applied, zero secrets accessed/generated/rotated, zero paid API calls, zero external MCP connections.
+**Date:** 2026-12-26  
+**Scope:** Strictly `/sahar-ai-2/` — updated after local Fast Track P0 fixes, `monitoring.tf`, and `operator-launch.sh`  
+**Boundaries Verified:** Zero edits to migrations `0000`–`0013` or SAHAR.UZ production systems. Zero cloud resources provisioned, zero deployments executed, zero migrations applied, zero secrets accessed/generated/rotated, zero paid API calls, zero external MCP connections.
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Gate | Status | Basis |
 |---|---|---|
-| **Phase 6 Isolated Implementation** | **`READY`** | Offline-verified in `PHASE6_FINAL_REMEDIATION_REPORT.md` (`typecheck` PASS, `160/160` API tests PASS, `build` PASS, security isolation `5/5`, `0` secret hits, `0` circular deps). |
-| **Phase 6 Cross-Module Integration** | **`CONDITIONALLY READY`** | All 8 audit findings (`DEF-01`–`DEF-08`) remediated offline. Remaining conditions: live infrastructure verification, applying `0007`–`0013` in an authorized staging gate, resolving drift items `D-1`–`D-7`, and deferred `tenant_memberships` IAM table (`DEF-08`). |
-| **Staging Documentation Readiness** | **`READY`** | All 7 staging architecture, migration rollout, live acceptance test, operations runbook, cost estimate, checklist, and report documents are complete and evidence-grounded. |
+| **Phase 6 Isolated Implementation** | **`READY`** | Offline-verified (`typecheck` PASS, `161/161` API tests PASS in Fast Track run, `build` PASS, security isolation PASS, `0` secret hits). |
+| **Phase 6 Cross-Module Integration** | **`CONDITIONALLY READY`** | All 8 audit findings (`DEF-01`–`DEF-08`) plus all local drift items (`D-1`–`D-4`, `D-6`, `D-7`) remediated offline. Remaining conditions: live infrastructure provisioning, remote tfstate bucket (`D-5`), applying `0000`–`0013` in an authorized staging gate, and deferred `tenant_memberships` IAM table (`DEF-08`). |
+| **Staging Documentation Readiness** | **`READY`** | All 7 staging architecture, migration rollout, live acceptance test, operations runbook, cost estimate, checklist, and report documents are complete, synced, and evidence-grounded (incl. `sahar_ai_2_staging` DB name fixes). |
 | **Staging Infrastructure Provisioning** | **`NOT STARTED`** | No GCP project, Cloud SQL, Memorystore Redis, GCS bucket, ClamAV VM, Cloud Run service, or Monitoring alerts exist or were provisioned. |
 | **Phase 3 Live Acceptance** | **`BLOCKED`** | Remains blocked until isolated staging infrastructure is provisioned, migrations are applied cleanly, and tests `INF-01`–`INF-06`, `P3-01`–`P3-07`, and `SEC-01`–`SEC-05` pass on live services. |
 
@@ -32,32 +32,37 @@ All 7 deliverables live strictly inside `/sahar-ai-2/docs/phase6/`:
 
 ---
 
-## 3. Critical Pre-Provisioning Drift Items Discovered (No Files Edited)
+## 3. Pre-Provisioning Drift Status (Local Remediation Completed)
 
-Before authorizing `terraform apply`, address these repository drift items uncovered during read-only inspection (full table in `PHASE6_STAGING_ARCHITECTURE.md` Section 6):
-
-1. **`D-1` (High):** `ANALYTICS_PSEUDONYM_SECRET` (`DEF-06`) is missing from `infra/terraform/secrets.tf`, `infra/cloudrun/service.staging.yaml`, and `.env.staging.example`. Without it, strict mode uses an ephemeral per-process key and pseudonyms drift across restarts.
-2. **`D-2` (Medium):** Phase 6 safety flags (`MCP_EXTERNAL_EXECUTION_ENABLED`, `AGENT_SCHEDULER_ENABLED`, `WORKFLOW_TRIGGERS_ENABLED`, `MARKETPLACE_EXTERNAL_EXECUTION_ENABLED`) rely on code defaults instead of being explicitly pinned to `"false"` in Terraform/Cloud Run/env templates.
-3. **`D-3` (Low):** Stale Phase 3 metadata/comments remain in `services/api/src/routes/health.ts:13` (`CURRENT_PLATFORM_PHASE = 3`), `infra/terraform/versions.tf:47`, `service.staging.yaml:12`, `infra/terraform/iam.tf:21` (`0000-0003`), `docker-compose.yml:41` (`0000–0006+`), and `scripts/staging/live-health-check.sh`.
-4. **`D-4` (Medium):** `services/api/src/db/migrate.ts` reads `SQL_USER` / `SQL_PASSWORD` (not `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD`), requiring explicit env mapping in the migration Cloud Run Job.
-5. **`D-5` (Medium):** Remote GCS Terraform backend in `infra/terraform/versions.tf` is commented out; create a private versioned tfstate bucket before `terraform init`.
-6. **`D-6` (Medium):** No Terraform resources currently exist for frontend hosting (Firebase Hosting), a standalone worker/migration Cloud Run Job, or Cloud Monitoring alert policies/uptime checks.
-7. **`D-7` (Low):** No automated non-destructive Cloud SQL restore-verification script exists in `scripts/staging/`.
+1. **`D-1` (Resolved locally):** `ANALYTICS_PSEUDONYM_SECRET` enforced as required in `assertStagingProdSecurityConfig()`, added to `infra/terraform/secrets.tf`, mounted via `secret_key_ref` (`cloudrun.tf`, `service.staging.yaml`), `.env.staging.example`, and validated by `validate-env.mjs` and `validate-terraform-static.mjs`.
+2. **`D-2` (Resolved locally):** `MCP_EXTERNAL_EXECUTION_ENABLED`, `AGENT_SCHEDULER_ENABLED`, `WORKFLOW_TRIGGERS_ENABLED`, and `MARKETPLACE_EXTERNAL_EXECUTION_ENABLED` explicitly pinned to `"false"` across TF, Cloud Run YAML, `.env.staging.example`, `.env.example`, and validators.
+3. **`D-3` (Resolved locally):** Stale Phase 3 metadata updated to Phase 6 across `health.ts`, `index.ts`, `admin.ts`, Terraform labels/descriptions, `service.staging.yaml`, `docker-compose.yml` (`0000–0013+`), `live-health-check.sh`, and 3 `sahar_ai_2` → `sahar_ai_2_staging` doc typos corrected.
+4. **`D-4` (Resolved locally):** `resolveMigrationSqlConfig()` added to `services/api/src/db/migrate.ts` (prefers `SQL_ADMIN_USER`/`SQL_ADMIN_PASSWORD` with fallback to `SQL_USER`/`SQL_PASSWORD` and fail-closed strict validation) + `infra/terraform/cloudrun_migrate_job.tf` added.
+5. **`D-5` (Pending external action):** Remote GCS Terraform backend in `infra/terraform/versions.tf` remains commented out until private versioned bucket `sahar-ai-2-staging-tfstate` is created on an operator workstation.
+6. **`D-6` (Resolved locally — TF prepared):** `infra/terraform/monitoring.tf` added with opt-in `enable_monitoring_alerts` (`/healthz` uptime check + 5 alert policies) and `cloudrun_migrate_job.tf` added. Live deployment remains pending.
+7. **`D-7` (Resolved locally — script prepared):** `scripts/staging/verify-db-restore.sh` added (non-destructive `--dry-run` default clone + read-only SQL checks + guarded `--cleanup-clone`); live drill pending Gate F (`F-06`).
 
 ---
 
-## 4. Recommended Next Sequence (Requires Explicit Approvals at Each Gate)
+## 4. Next Sequence (Run From Authorized Workstation With `gcloud`, `terraform`, `docker`)
 
-1. **Drift Remediation PR (Code/Infra Templates Only):** Resolve `D-1`–`D-5` (and optionally `D-6`–`D-7`) inside `/sahar-ai-2/` and confirm offline checks still pass.
-2. **Owner Cost & Security Approval:** Select staging sizing scenario (`Minimal` or `Recommended ON-DEMAND`), confirm synthetic-only data rule, and authorize creating isolated project `sahar-ai-2-staging`.
-3. **Provisioning Gate:** Create remote tfstate bucket, enable APIs, run `terraform plan` → human review → `terraform apply`, build & push Docker image, populate **staging-only** Secret Manager secrets, create DB roles outside Terraform.
-4. **Separate Migration Gate:** Execute the 11-step rollout in `PHASE6_MIGRATION_ROLLOUT_PLAN.md` (`0000`–`0013`) after verified pre-migration backup.
-5. **Live Acceptance Gate:** Execute all 32 tests in `PHASE6_LIVE_ACCEPTANCE_TEST_PLAN.md` (no secrets/PII in evidence) to lift `Phase 3 Live Acceptance: BLOCKED` and confirm live Phase 6 readiness.
+Use `bash sahar-ai-2/scripts/staging/operator-launch.sh --step <STEP> --execute` (defaults to `--dry-run` with explicit confirmation and `sahar-ai-2-*` isolation guard):
+
+1. **`bootstrap`:** Create isolated GCP project `sahar-ai-2-staging` and private versioned bucket `sahar-ai-2-staging-tfstate`, then uncomment `backend "gcs"` in `infra/terraform/versions.tf` (`D-5`).
+2. **`tf-validate` & `tf-apply-core`:** Run real `terraform init/validate/plan/apply` with `enable_cloud_run_service=false` and `enable_budget_resource=true`.
+3. **`secrets`:** Populate staging-only Secret Manager versions out-of-band via hidden stdin and create PostgreSQL admin + least-privilege `sahar_ai_app` roles outside Terraform.
+4. **`build-push`:** Build `Dockerfile` and push image to Artifact Registry.
+5. **`migrate` (separate authorization):** Take verified pre-migration Cloud SQL backup and execute `sahar-ai-2-migrate` (`0000`–`0013`).
+6. **`deploy-api` → `deploy-web` → `verify`:** Launch `sahar-ai-2-api`, deploy `apps/web` to Firebase Hosting, enable `enable_monitoring_alerts=true` when ready, and execute the 32 tests in `PHASE6_LIVE_ACCEPTANCE_TEST_PLAN.md`.
 
 ---
 
-## 5. Offline Integrity Snapshot (Verified During Preparation)
+## 5. Offline Integrity Snapshot (Latest Verified Checks)
 
-- **Migrations `0000`–`0013`:** All 14 SQL files intact and untouched; exact byte sizes and SHA-256 checksums documented in `PHASE6_MIGRATION_ROLLOUT_PLAN.md`.
-- **SQL / Drizzle Parity:** `61` SQL tables / `60` Drizzle tables (`schema_migrations` intentionally SQL-only).
+- **`validate-terraform-static.mjs`:** **`71/71 PASS`** (15 `.tf` files incl. `monitoring.tf` and `cloudrun_migrate_job.tf`; real `terraform validate` pending operator workstation CLI).
+- **`validate-env.mjs --template .env.staging.example`:** **`PASS`** (69 keys checked, zero secret values printed).
+- **`check-security-isolation.mjs`:** **`PASS`** (clean).
+- **`operator-launch.sh`:** `bash -n`, `--step all-dry-run`, and negative `sahar-uz-prod` isolation guard all **`PASS`**.
+- **Migrations `0000`–`0013`:** All 14 SQL files intact and untouched (not applied); SQL/Drizzle parity `61` SQL / `60` Drizzle tables (`schema_migrations` SQL-only).
+- **Prior full API test/build baseline:** `161/161` API tests PASS, workspace `typecheck` PASS, Vite production `build` PASS (no TypeScript source files modified since that run).
 - **Secrets in Docs:** Zero real secrets, tokens, or production data included in any of the 7 deliverables.

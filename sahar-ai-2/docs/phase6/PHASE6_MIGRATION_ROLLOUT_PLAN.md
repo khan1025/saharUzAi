@@ -85,7 +85,7 @@ CREATE INDEX IF NOT EXISTS idx_usage_events_tenant_created
 
 Execute **only** after staging infrastructure is provisioned, all drift items (`D-1`–`D-5`) are resolved, and explicit written authorization is granted for database migrations.
 
-1. **Verify Target Database Identity:** Confirm Cloud SQL connection string, project ID, instance name, and database name match `sahar-ai-2-staging:europe-west1:sahar-ai-2-staging-pg16` / `sahar_ai_2`. Abort immediately if any string contains `prod`, `sahar-uz`, or `sahardana`.
+1. **Verify Target Database Identity:** Confirm Cloud SQL connection string, project ID, instance name, and database name match `sahar-ai-2-staging:europe-west1:sahar-ai-2-staging-pg16` / `sahar_ai_2_staging`. Abort immediately if any string contains `prod`, `sahar-uz`, or `sahardana`.
 2. **Confirm Not Production:** Cross-check `GCP` project number, VPC peering range (`10.40.0.0/26`), and Secret Manager secret versions belong exclusively to `sahar-ai-2-staging`.
 3. **Create Pre-Migration On-Demand Backup:** Trigger an on-demand Cloud SQL backup labeled `pre-phase6-mig-YYYYMMDD-HHMM` before executing any DDL.
 4. **Verify Backup Integrity:** Wait until Cloud SQL reports backup status `SUCCESSFUL` (verify backup ID and timestamp in release record). Do not proceed on `PENDING` or `FAILED`.

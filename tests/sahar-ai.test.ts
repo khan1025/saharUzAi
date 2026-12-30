@@ -1176,7 +1176,7 @@ describe('SAHAR AI — Enterprise RBAC, SSoT BI, Action Approval & Reports Suite
     const foundOverdue = listTasksRes.data.tasks.find((t: any) => t.id === overdueCreate.data.task.id);
     assert.equal(foundOverdue.status, 'OVERDUE');
 
-    // Completing DAILY task respawns next day TODO task
+    // Completing DAILY task respawns next day pending task
     const beforeTasksCount = listTasksRes.data.tasks.length;
     const completeRes = await reqJson(baseUrl, 'PATCH', `/api/ai/tasks/${task.id}`, adminToken, {
       status: 'COMPLETED',
@@ -1184,8 +1184,9 @@ describe('SAHAR AI — Enterprise RBAC, SSoT BI, Action Approval & Reports Suite
     assert.equal(completeRes.status, 200);
     const afterList = await reqJson(baseUrl, 'GET', '/api/ai/tasks', adminToken);
     assert.equal(afterList.data.tasks.length, beforeTasksCount + 1);
-    const spawned = afterList.data.tasks.find((t: any) => t.id !== task.id && t.title === task.title && t.status === 'TODO');
+    const spawned = afterList.data.tasks.find((t: any) => t.id !== task.id && t.title === task.title && t.parentTaskId === task.id && t.status === 'PENDING');
     assert.ok(spawned);
+    assert.equal(Date.parse(spawned.dueDate) - Date.parse(task.dueDate), 86400000);
 
     // Smart Reordering (seed 16 in stock, sell 14 -> 2 left <= threshold 5)
     db.insertProduct({
@@ -1200,6 +1201,7 @@ describe('SAHAR AI — Enterprise RBAC, SSoT BI, Action Approval & Reports Suite
       unit: 'dona',
       track_inventory: true,
     } as any);
+    db.upsertBranchInventory(db.resolveBranchOrDefault('Bosh do‘kon (Chirchiq)').branchId, 'reorder-low-prod', {quantity:16});
     const rSale = db.addOfflineSale({
       idempotencyKey: 'reorder-vel-sale',
       customerId: 'walk-in',
@@ -1265,6 +1267,7 @@ describe('SAHAR AI — Enterprise RBAC, SSoT BI, Action Approval & Reports Suite
     assert.equal(fcInsufficient.data.forecast.completeness, 'INSUFFICIENT_DATA');
     assert.match(fcInsufficient.data.forecast.disclaimer, /MA’LUMOT YETARLI EMAS/i);
 
+    db.upsertBranchInventory(db.resolveBranchOrDefault('Bosh do‘kon (Chirchiq)').branchId, 'ai-test-prod-1', {quantity:5});
     // Seed offline sales across 5 distinct prior dates to unlock PARTIAL forecast
     for (let d = 1; d <= 5; d++) {
       const pastDate = new Date(Date.now() - d * 86400_000).toISOString().slice(0, 10);
@@ -1278,6 +1281,7 @@ describe('SAHAR AI — Enterprise RBAC, SSoT BI, Action Approval & Reports Suite
         totalAmount: 25000,
         paymentMethod: 'CASH',
       });
+      assert.ok(s.success && s.sale, s.error);
       if (s.sale) {
         (s.sale as any).business_date = pastDate;
       }

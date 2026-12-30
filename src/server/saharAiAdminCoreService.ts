@@ -706,7 +706,7 @@ async function runSchedulerTick(): Promise<void> {
           priority: 'MEDIUM',
           idempotencyKey: `op:ai:daily_briefing:${today}`,
         });
-        delivered = emitRes.dispatched || emitRes.telegramSent;
+        delivered = Boolean(emitRes.telegramSent);
       }
       db.updateAiBriefingConfig({ lastDeliveredDate: today }, 'Scheduler');
       if (delivered) {

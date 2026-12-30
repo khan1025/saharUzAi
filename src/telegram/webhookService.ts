@@ -6,6 +6,7 @@
  */
 
 import { db } from '../services/database';
+import { createDirector } from './director';
 import { searchEngine } from '../services/searchEngine';
 import { TelegramUpdate, TelegramUser } from './types';
 import { botService } from './botService';
@@ -15,6 +16,12 @@ import { accountingBotService } from './accountingBotService';
 import { cashbackService } from '../services/cashbackService';
 import { formatTashkentDateTime } from '../utils/tashkentDate';
 import { jarvisTelegramBridge } from '../server/jarvisTelegramBridge';
+
+export const director = createDirector(process.env, date => ({
+  ...db.getPosDashboardReport({date}),
+  books:{closings:db.getDailyClosings(), registers:db.getCashRegisterReports(), entries:db.getAccountingTransactions()}
+}),
+  id => adminBotService.isAdmin(id));
 
 export class TelegramWebhookService {
   /**
@@ -67,7 +74,7 @@ export class TelegramWebhookService {
   /**
    * Main Dispatcher for incoming Telegram webhook updates
    */
-  public async processUpdate(update: TelegramUpdate): Promise<{ success: boolean; handled: boolean }> {
+  public async processUpdate(update: TelegramUpdate, trustedTelegram = false): Promise<{ success: boolean; handled: boolean }> {
     try {
       // 1. Process Callback Queries (Inline Button clicks)
       if (update.callback_query) {
@@ -76,6 +83,7 @@ export class TelegramWebhookService {
 
       // 2. Process Incoming Messages
       if (update.message) {
+        if (trustedTelegram && await director.handle(update.message)) return {success: true, handled: true};
         return await this.handleMessage(update.message);
       }
 

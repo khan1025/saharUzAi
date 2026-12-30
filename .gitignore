@@ -45,13 +45,5 @@ tmp/
 assets/.aistudio/
 public/assets/aistudio/
 
-node_modules/
-dist/
-build/
-.env
-.env.*
-!.env.example
-.DS_Store
-*.log
-*.pem
-*.key
+# Disposable, offline test workspaces
+/.sahar-test-*/

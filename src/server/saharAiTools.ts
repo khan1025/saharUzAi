@@ -8,6 +8,15 @@ import { TOOL_REQUIRED_PERMISSION } from './saharAiToolGuard';
 import { saharAiActionEngine } from './saharAiActionEngine';
 import { generateAndSaveBusinessReport, runSystemIntelligenceAudit } from './saharAiReportsAndAudit';
 import { findMatchingProductsNormalized } from './saharAiRagEngine';
+import { superAdminNotificationEngine } from './superAdminNotificationEngine';
+import { backupService } from './backupService';
+import { incidentAlertService } from './incidentAlertService';
+import { jarvisAppleShortcutsService } from './jarvisAppleShortcuts';
+import { paymentTerminalPlatform, terminalAdapterRegistry } from './paymentTerminalPlatform';
+import { getFixedStoreOriginHub } from './geoRoutingEngine';
+import { sanitizeEmployeePublic } from './posEmployeeService';
+import { analyzeTestData } from './testDataCleanupService';
+import { cloudPersistenceService } from './cloudPersistenceService';
 import {
   generateDailyBriefing,
   getCommandCenterSummary,
@@ -24,8 +33,10 @@ import {
   listAiTasks,
 } from './saharAiOperationsService';
 import {
+  calculateMarginAndMarkup,
   parseAndPreviewNaturalPriceCommand,
   previewBulkPriceChange,
+  roundPriceValue,
 } from './saharAiPriceManagerService';
 import type {
   AiActionRequest,
@@ -1608,15 +1619,1311 @@ export const saharAiTools = {
   prepare_marketing_campaign: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
     prepareToolWrapper('prepare_marketing_campaign', 'PREPARE_MARKETING_CAMPAIGN', args, authContext, conversationId),
 
+  get_banners_list: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_banners_list');
+    const banners = db.getBanners().map((b) => ({
+      id: b.id,
+      title: b.title,
+      subtitle: b.subtitle,
+      status: b.status,
+      discount_label: b.discount_label,
+      target_type: b.target_type,
+      target_url: b.target_url,
+      display_order: b.display_order,
+    }));
+    const activeCount = banners.filter((b) => b.status === 'ACTIVE').length;
+    return {
+      tool: 'get_banners_list',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR.UZ Banners SSoT', methodology: 'Barcha bannerlar ro‘yxati' }),
+      data: { total: banners.length, activeCount, inactiveCount: banners.length - activeCount, banners },
+      summary: `Jami ${banners.length} ta banner (${activeCount} ta faol, ${banners.length - activeCount} ta o‘chiq).`,
+    };
+  },
+
+  scan_low_margin_products: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('scan_low_margin_products');
+    const minMargin = Number.isFinite(Number(args.minMarginPercent)) ? Number(args.minMarginPercent) : 12;
+    const targetMargin = Math.min(80, Math.max(5, Number.isFinite(Number(args.targetMarginPercent)) ? Number(args.targetMarginPercent) : 20));
+    const limit = Math.min(50, Math.max(5, Math.round(Number(args.limit) || 20)));
+    const products = db.getProducts(true).filter((p) => !p.is_deleted && p.lifecycle_status !== 'ARCHIVED');
+
+    const flagged: Array<Record<string, any>> = [];
+    for (const p of products) {
+      const sell = Number(p.price || 0);
+      const cost = Number(p.cost_price ?? p.costPrice ?? 0);
+      const lastCost = Number(p.last_purchase_cost ?? 0);
+      if (sell <= 0 || cost <= 0) continue;
+      const effectiveCost = Math.max(cost, lastCost);
+      const { grossMarginPercent } = calculateMarginAndMarkup(sell, effectiveCost);
+      const costIncreased = lastCost > 0 && lastCost > cost;
+      const isLoss = sell < effectiveCost;
+      const isLowMargin = grossMarginPercent !== null && grossMarginPercent < minMargin;
+      if (!isLoss && !isLowMargin && !costIncreased) continue;
+
+      const rawRecommended = effectiveCost / (1 - targetMargin / 100);
+      const recommendedPrice = roundPriceValue(rawRecommended, '500', 'up');
+      flagged.push({
+        productId: p.id,
+        productName: p.name_uz || p.nameUz || p.id,
+        oldPrice: Math.round(sell),
+        costPrice: Math.round(cost),
+        lastPurchaseCost: lastCost > 0 ? Math.round(lastCost) : undefined,
+        currentMarginPercent: grossMarginPercent,
+        recommendedPrice,
+        priceDiff: recommendedPrice - Math.round(sell),
+        severity: isLoss ? 'LOSS' : costIncreased ? 'COST_INCREASED' : 'LOW_MARGIN',
+      });
+    }
+
+    flagged.sort((a, b) => {
+      const sevOrder: Record<string, number> = { LOSS: 0, COST_INCREASED: 1, LOW_MARGIN: 2 };
+      const diff = (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9);
+      if (diff !== 0) return diff;
+      return (a.currentMarginPercent ?? 0) - (b.currentMarginPercent ?? 0);
+    });
+
+    const topItems = flagged.slice(0, limit);
+    const suggestedBulkItems = topItems
+      .filter((it) => it.recommendedPrice > it.oldPrice)
+      .map((it) => ({ productId: it.productId, newPrice: it.recommendedPrice }));
+    const lossCount = flagged.filter((it) => it.severity === 'LOSS').length;
+    const costIncCount = flagged.filter((it) => it.severity === 'COST_INCREASED').length;
+
+    return {
+      tool: 'scan_low_margin_products',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({
+        source: 'Product Cost & Margin Scanner',
+        methodology: `Minimal marja: ${minMargin}%, maqsadli marja: ${targetMargin}%, 500 so‘mga yuqoriga yaxlitlangan`,
+      }),
+      data: {
+        totalFlagged: flagged.length,
+        lossCount,
+        costIncreasedCount: costIncCount,
+        minMarginPercent: minMargin,
+        targetMarginPercent: targetMargin,
+        items: topItems,
+        suggestedBulkItems,
+      },
+      summary: `${flagged.length} ta tovar aniqlandi (zararda: ${lossCount} ta, tannarxi oshgan: ${costIncCount} ta). ${suggestedBulkItems.length} ta mahsulot uchun narx oshirish taklifi tayyor.`,
+    };
+  },
+
+  prepare_create_banner: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_banner', 'CREATE_BANNER', args, authContext, conversationId),
+
+  prepare_update_banner: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_banner', 'UPDATE_BANNER', args, authContext, conversationId),
+
+  prepare_delete_banner: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_delete_banner', 'DELETE_BANNER', args, authContext, conversationId),
+
+  prepare_create_flash_sale: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_flash_sale', 'CREATE_FLASH_SALE', args, authContext, conversationId),
+
+  prepare_telegram_broadcast: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_telegram_broadcast', 'SEND_TELEGRAM_BROADCAST', args, authContext, conversationId),
+
   prepare_close_pos_shift: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
     isDigitalAdminContext(authContext)
       ? prepareToolWrapper('prepare_close_pos_shift', 'CLOSE_POS_SHIFT', args, authContext, conversationId)
       : digitalAdminDenied('prepare_close_pos_shift'),
 
+  get_bundles_list: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_bundles_list');
+    const bundles = db.getProductBundles().map((b) => ({
+      id: b.id,
+      nameUz: b.nameUz,
+      status: b.status,
+      bundlePrice: b.bundlePrice,
+      originalPriceTotal: b.originalPriceTotal,
+      itemsCount: b.items?.length || 0,
+    }));
+    return {
+      tool: 'get_bundles_list',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR.UZ Product Bundles', methodology: 'Barcha kombo to‘plamlar' }),
+      data: { total: bundles.length, bundles },
+      summary: `Jami ${bundles.length} ta kombo to‘plam mavjud.`,
+    };
+  },
+
+  get_categories_list: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_categories_list');
+    const categories = db.getCategories(true).map((c) => ({
+      id: c.id,
+      name_uz: c.name_uz || c.nameUz,
+      name_ru: c.name_ru || c.nameRu,
+      icon: c.icon,
+      is_active: c.is_active !== false,
+    }));
+    return {
+      tool: 'get_categories_list',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR.UZ Categories', methodology: 'Barcha katalog bo‘limlari' }),
+      data: { total: categories.length, categories },
+      summary: `Jami ${categories.length} ta kategoriya mavjud.`,
+    };
+  },
+
+  get_couriers_and_delivery_config: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_couriers_and_delivery_config');
+    const config = db.getDeliveryConfig();
+    const couriers = db.getCouriers().map((c) => ({
+      id: c.id,
+      name: (c as any).fullName || (c as any).name || (c as any).username || c.id,
+      phone: (c as any).phoneNumber || (c as any).phone,
+      status: c.status,
+    }));
+    return {
+      tool: 'get_couriers_and_delivery_config',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR.UZ Delivery & Couriers', methodology: 'Yetkazib berish tariflari va kuryerlar' }),
+      data: {
+        deliveryConfig: {
+          standardDeliveryFee: config.standardDeliveryFee,
+          expressDeliveryFee: config.expressDeliveryFee,
+          freeDeliveryThreshold: config.freeDeliveryThreshold,
+          minOrderAmount: config.minOrderAmount,
+          perKmFee: config.perKmFee,
+          baseDeliveryFee: config.baseDeliveryFee,
+          maxDeliveryRadiusKm: config.maxDeliveryRadiusKm,
+        },
+        totalCouriers: couriers.length,
+        couriers,
+      },
+      summary: `${couriers.length} ta kuryer. Standart dostavka: ${Number(config.standardDeliveryFee || 0).toLocaleString()} so‘m, bepul chegarasi: ${Number(config.freeDeliveryThreshold || 0).toLocaleString()} so‘m.`,
+    };
+  },
+
+  get_customer_reviews: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_customer_reviews');
+    const maxRating = args.maxRating !== undefined ? Number(args.maxRating) : undefined;
+    const statusFilter = args.status ? String(args.status).toUpperCase() : undefined;
+    const limit = Math.min(30, Math.max(5, Math.round(Number(args.limit) || 15)));
+    let reviews = db.getAllReviews(statusFilter ? { status: statusFilter as any } : undefined);
+    if (Number.isFinite(maxRating)) {
+      reviews = reviews.filter((r) => r.rating <= (maxRating as number));
+    }
+    if (args.unansweredOnly) {
+      reviews = reviews.filter((r) => !r.adminResponse?.message);
+    }
+    const items = reviews.slice(0, limit).map((r) => ({
+      id: r.id,
+      productName: r.productName,
+      customerName: r.customerName,
+      rating: r.rating,
+      comment: r.comment,
+      status: r.status,
+      hasReply: Boolean(r.adminResponse?.message),
+      createdAt: r.createdAt,
+    }));
+    const lowCount = reviews.filter((r) => r.rating <= 3).length;
+    return {
+      tool: 'get_customer_reviews',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR.UZ Product Reviews', methodology: 'Mijoz sharhlari ro‘yxati' }),
+      data: { total: reviews.length, lowRatingCount: lowCount, items },
+      summary: `${reviews.length} ta sharh topildi (${lowCount} tasi 3⭐ va past).`,
+    };
+  },
+
+  send_daily_briefing_telegram_now: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('send_daily_briefing_telegram_now');
+    const today = getTashkentDateString();
+    const briefing = generateDailyBriefing(authContext || { userRole: 'super_admin', userId: 'admin', userName: 'Admin' });
+    const products = db.getProducts(true).filter((p) => !p.is_deleted && p.lifecycle_status !== 'ARCHIVED');
+    let lossCount = 0;
+    let lowMarginCount = 0;
+    for (const p of products) {
+      const sell = Number(p.price || 0);
+      const cost = Math.max(Number(p.cost_price ?? p.costPrice ?? 0), Number(p.last_purchase_cost ?? 0));
+      if (sell <= 0 || cost <= 0) continue;
+      if (sell < cost) lossCount++;
+      else {
+        const m = calculateMarginAndMarkup(sell, cost).grossMarginPercent;
+        if (m !== null && m < 12) lowMarginCount++;
+      }
+    }
+    const tgBody =
+      `Sana: ${briefing.targetSalesDate}\n` +
+      `Tushum: ${briefing.metrics.yesterdayRevenue.toLocaleString()} so‘m\n` +
+      `Buyurtmalar: ${briefing.metrics.orderCount} ta\n` +
+      `Ombor: Tugagan ${briefing.metrics.outOfStockCount} | Kam ${briefing.metrics.lowStockCount}\n` +
+      `Marja nazorati: Zararda ${lossCount} ta | Past marja ${lowMarginCount} ta\n\n` +
+      `Asosiy nuqtalar:\n` +
+      briefing.topAttentionPoints.map((pt, i) => `${i + 1}. [${pt.priority}] ${pt.text}`).join('\n');
+
+    void superAdminNotificationEngine.emit({
+      category: 'ai',
+      eventKey: 'ai_daily_briefing_manual',
+      titleUz: `📊 SAHAR AI — Kunlik Hisobot (${today})`,
+      bodyUz: tgBody,
+      actor: { id: authContext?.userId || 'admin', name: authContext?.userName || 'SAHAR AI', role: authContext?.userRole || 'super_admin' },
+      actionLabel: 'Qo‘lda yuborilgan AI hisobot',
+      entityType: 'ai_briefing',
+      entityId: `${today}-${Date.now()}`,
+      entityLabel: `Hisobot ${today}`,
+      targetModule: 'sahar_ai',
+      priority: 'MEDIUM',
+      idempotencyKey: `op:ai:manual_briefing:${Date.now()}`,
+    });
+
+    const cfg = db.getAiBriefingConfig();
+    return {
+      tool: 'send_daily_briefing_telegram_now',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({ source: 'SAHAR AI Briefing + Telegram', methodology: 'Super Admin Telegram botga yuborildi' }),
+      data: {
+        sentToQueue: true,
+        scheduleConfig: { enabled: cfg.enabled, sendTelegram: cfg.sendTelegram, scheduleTimeHHMM: cfg.scheduleTimeHHMM },
+        metrics: briefing.metrics,
+        lossCount,
+        lowMarginCount,
+      },
+      summary: `Kunlik hisobot @saharUz_bot orqali Super Admin Telegramiga yuborildi (Tushum: ${briefing.metrics.yesterdayRevenue.toLocaleString()} so‘m, zararda: ${lossCount} ta, past marja: ${lowMarginCount} ta).`,
+    };
+  },
+
+  prepare_create_bundle: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_bundle', 'CREATE_BUNDLE', args, authContext, conversationId),
+
+  prepare_create_category: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_category', 'CREATE_CATEGORY', args, authContext, conversationId),
+
+  prepare_update_category: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_category', 'UPDATE_CATEGORY', args, authContext, conversationId),
+
+  prepare_toggle_product_availability: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_toggle_product_availability', 'TOGGLE_PRODUCT_AVAILABILITY', args, authContext, conversationId),
+
+  prepare_assign_courier: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_assign_courier', 'ASSIGN_COURIER', args, authContext, conversationId),
+
+  prepare_update_delivery_config: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_delivery_config', 'UPDATE_DELIVERY_CONFIG', args, authContext, conversationId),
+
+  prepare_moderate_review: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_moderate_review', 'MODERATE_REVIEW', args, authContext, conversationId),
+
+  prepare_configure_daily_briefing: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_configure_daily_briefing', 'CONFIGURE_DAILY_BRIEFING', args, authContext, conversationId),
+
+  compare_price_list_csv: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('compare_price_list_csv');
+    const csvText = String(args.csvText || '').trim();
+    if (!csvText) {
+      return {
+        tool: 'compare_price_list_csv',
+        timestamp: new Date().toISOString(),
+        data: { error: 'CSV/narxlar matni (sku/shtrix-kod/id, yangi narx) kiritilishi shart.' },
+        summary: 'CSV matni kiritilmagan.',
+      };
+    }
+    const roundingStep = ['100', '500', '1000'].includes(String(args.roundingStep || ''))
+      ? (String(args.roundingStep) as '100' | '500' | '1000')
+      : 'NONE';
+    const preview = previewBulkPriceChange({
+      scopeType: 'BULK_CSV',
+      csvText,
+      adjustment: { mode: 'FIXED_PRICE', value: 0, roundingStep, roundingDirection: 'nearest' },
+    });
+    const suggestedBulkItems = preview.items
+      .filter((it) => !it.unchanged && it.valid)
+      .map((it) => ({ productId: it.productId, newPrice: it.newSellingPrice }));
+
+    return {
+      tool: 'compare_price_list_csv',
+      timestamp: preview.createdAt,
+      meta: buildMeta({
+        source: 'CSV Price List Comparator',
+        methodology: `Solishtirildi: ${preview.summary.totalMatched} ta mos, ${preview.summary.affectedCount} ta o‘zgaradi`,
+      }),
+      pricePreview: preview,
+      data: {
+        summary: preview.summary,
+        items: preview.items.slice(0, 40),
+        suggestedBulkItems,
+      },
+      summary: `${preview.summary.totalMatched} ta mahsulot mos keldi (${preview.summary.affectedCount} tasining narxi o‘zgaradi, ${preview.summary.missingIdentifiers.length} ta topilmadi, ${preview.summary.duplicateIdentifiers.length} ta dublikat).`,
+    };
+  },
+
+  get_inactive_customers_for_winback: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_inactive_customers_for_winback');
+    const daysInactive = Math.min(365, Math.max(7, Math.round(Number(args.daysInactive) || 30)));
+    const cutoff = Date.now() - daysInactive * 86400_000;
+    const recentOrderByCustomer = new Map<string, number>();
+    const spendByCustomer = new Map<string, number>();
+    for (const o of db.getOrders()) {
+      const cid = String(o.customer_id || (o as any).customerId || '');
+      if (!cid) continue;
+      const ts = new Date(o.created_at || (o as any).createdAt || 0).getTime();
+      if (ts > (recentOrderByCustomer.get(cid) || 0)) recentOrderByCustomer.set(cid, ts);
+      if (!String(o.status || '').toLowerCase().includes('bekor')) {
+        spendByCustomer.set(cid, (spendByCustomer.get(cid) || 0) + Number(o.total || (o as any).totalAmount || 0));
+      }
+    }
+
+    const inactive = db
+      .getCustomers()
+      .filter((c) => {
+        const lastTs = recentOrderByCustomer.get(c.id) || 0;
+        return lastTs < cutoff;
+      })
+      .map((c) => {
+        const rawTg = (c as any).telegram_user_id || c.telegramId || (c as any).telegram_id;
+        const lastTs = recentOrderByCustomer.get(c.id) || 0;
+        return {
+          id: c.id,
+          name: c.name || 'Mijoz',
+          phone: c.phone,
+          hasTelegram: Boolean(rawTg),
+          historicalSpend: Math.round(spendByCustomer.get(c.id) || Number((c as any).total_spent || 0)),
+          daysSinceLastOrder: lastTs > 0 ? Math.floor((Date.now() - lastTs) / 86400_000) : null,
+        };
+      })
+      .sort((a, b) => b.historicalSpend - a.historicalSpend);
+
+    const tgCount = inactive.filter((c) => c.hasTelegram).length;
+    return {
+      tool: 'get_inactive_customers_for_winback',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({
+        source: 'Customer Churn / Win-back Scanner',
+        methodology: `Oxirgi ${daysInactive} kunda buyurtma bermagan mijozlar`,
+      }),
+      data: {
+        daysInactive,
+        totalInactive: inactive.length,
+        telegramReachableCount: tgCount,
+        topInactive: inactive.slice(0, 20),
+        recommendedBroadcastAudience: 'INACTIVE_30D',
+      },
+      summary: `Oxirgi ${daysInactive} kunda xarid qilmagan ${inactive.length} ta mijoz topildi (shundan ${tgCount} tasiga Telegram orqali xabar yuborish mumkin).`,
+    };
+  },
+
+  find_products_missing_descriptions: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('find_products_missing_descriptions');
+    const minLen = Math.max(5, Math.min(80, Math.round(Number(args.minLength) || 15)));
+    const limit = Math.min(40, Math.max(5, Math.round(Number(args.limit) || 15)));
+    const products = db.getProducts(true).filter((p) => !p.is_deleted && p.lifecycle_status !== 'ARCHIVED');
+    const missing = products
+      .filter((p) => {
+        const uz = String((p as any).description_uz || (p as any).descriptionUz || '').trim();
+        const ru = String((p as any).description_ru || (p as any).descriptionRu || '').trim();
+        return uz.length < minLen || ru.length < minLen;
+      })
+      .map((p) => ({
+        productId: p.id,
+        nameUz: p.name_uz || p.nameUz || p.id,
+        nameRu: p.name_ru || p.nameRu,
+        brand: p.brand,
+        price: Math.round(Number(p.price || 0)),
+        unit: p.unit || 'dona',
+        currentDescriptionUz: String((p as any).description_uz || (p as any).descriptionUz || '').trim(),
+        currentDescriptionRu: String((p as any).description_ru || (p as any).descriptionRu || '').trim(),
+      }));
+
+    return {
+      tool: 'find_products_missing_descriptions',
+      timestamp: new Date().toISOString(),
+      meta: buildMeta({
+        source: 'Catalog Quality / SEO Audit',
+        methodology: `Tavsifi ${minLen} belgidan qisqa bo‘lgan mahsulotlar`,
+      }),
+      data: { totalMissing: missing.length, totalActiveProducts: products.length, items: missing.slice(0, limit) },
+      summary: `Jami ${products.length} ta faol mahsulotdan ${missing.length} tasida tavsif yo‘q yoki juda qisqa.`,
+    };
+  },
+
+  prepare_pay_supplier_debt: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_pay_supplier_debt', 'PAY_SUPPLIER_DEBT', args, authContext, conversationId),
+
+  prepare_create_expense: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_expense', 'CREATE_EXPENSE_FROM_DOC', args, authContext, conversationId),
+
   prepare_confirm_shift_handover: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
     isDigitalAdminContext(authContext)
       ? prepareToolWrapper('prepare_confirm_shift_handover', 'CONFIRM_SHIFT_HANDOVER', args, authContext, conversationId)
       : digitalAdminDenied('prepare_confirm_shift_handover'),
+
+  // =========================================================================
+  // Round 4: Expiry, Supplier PO Drafts, Image/Duplicate Audit, Loyalty, Cashier Audit & Backup
+  // =========================================================================
+
+  get_expiring_products: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_expiring_products');
+    const daysAhead = Math.min(180, Math.max(1, Number(args.daysAhead) || 30));
+    const includeExpired = args.includeExpired !== false;
+    const limit = Math.min(50, Math.max(5, Number(args.limit) || 25));
+    const now = Date.now();
+    const productsById = new Map(db.getProducts(false).map((p) => [p.id, p]));
+
+    const items: Array<{
+      productId: string;
+      productName: string;
+      batchId?: string;
+      expiryDate: string;
+      daysLeft: number;
+      quantity: number;
+      currentPrice: number;
+      recommendedDiscountPercent: number;
+      recommendedPrice: number;
+      status: 'EXPIRED' | 'URGENT_3D' | 'SOON_7D' | 'UPCOMING';
+    }> = [];
+
+    const batches = typeof db.getProductBatches === 'function' ? db.getProductBatches() : [];
+    const seenProducts = new Set<string>();
+
+    for (const b of batches) {
+      const expStr = (b as any).expiryDate || (b as any).expirationDate || (b as any).expiresAt;
+      const qty = Number((b as any).remainingQuantity ?? (b as any).quantity ?? 0);
+      if (!expStr || qty <= 0) continue;
+      const expMs = new Date(expStr).getTime();
+      if (!isFinite(expMs)) continue;
+      const daysLeft = Math.ceil((expMs - now) / (24 * 3600 * 1000));
+      if (daysLeft > daysAhead) continue;
+      if (!includeExpired && daysLeft < 0) continue;
+
+      const prod = productsById.get(b.productId);
+      if (!prod) continue;
+      seenProducts.add(prod.id);
+      const currentPrice = Number(prod.price || 0);
+      const recommendedDiscountPercent = daysLeft < 0 ? 50 : daysLeft <= 3 ? 30 : daysLeft <= 7 ? 20 : daysLeft <= 14 ? 15 : 10;
+      items.push({
+        productId: prod.id,
+        productName: prod.name_uz || prod.nameUz || prod.id,
+        batchId: b.id,
+        expiryDate: String(expStr).slice(0, 10),
+        daysLeft,
+        quantity: qty,
+        currentPrice,
+        recommendedDiscountPercent,
+        recommendedPrice: Math.max(100, Math.round((currentPrice * (1 - recommendedDiscountPercent / 100)) / 100) * 100),
+        status: daysLeft < 0 ? 'EXPIRED' : daysLeft <= 3 ? 'URGENT_3D' : daysLeft <= 7 ? 'SOON_7D' : 'UPCOMING',
+      });
+    }
+
+    // Fallback check on product variants with expiryDate
+    for (const prod of productsById.values()) {
+      if (seenProducts.has(prod.id)) continue;
+      const varExps = (Array.isArray((prod as any).variants) ? (prod as any).variants : [])
+        .map((v: any) => ({ exp: v.expiryDate, qty: Number(v.stock_quantity ?? v.stock ?? 0) }))
+        .filter((x: any) => x.exp && x.qty > 0);
+      const directExp = (prod as any).expiryDate || (prod as any).expirationDate;
+      const candidateExp = directExp || varExps[0]?.exp;
+      if (!candidateExp) continue;
+      const expMs = new Date(candidateExp).getTime();
+      if (!isFinite(expMs)) continue;
+      const daysLeft = Math.ceil((expMs - now) / (24 * 3600 * 1000));
+      if (daysLeft > daysAhead || (!includeExpired && daysLeft < 0)) continue;
+      const qty = varExps.length > 0 ? varExps.reduce((s: number, x: any) => s + x.qty, 0) : Number((prod as any).stock_quantity ?? prod.stock ?? 0);
+      if (qty <= 0) continue;
+      const currentPrice = Number(prod.price || 0);
+      const recommendedDiscountPercent = daysLeft < 0 ? 50 : daysLeft <= 3 ? 30 : daysLeft <= 7 ? 20 : daysLeft <= 14 ? 15 : 10;
+      items.push({
+        productId: prod.id,
+        productName: prod.name_uz || prod.nameUz || prod.id,
+        expiryDate: String(candidateExp).slice(0, 10),
+        daysLeft,
+        quantity: qty,
+        currentPrice,
+        recommendedDiscountPercent,
+        recommendedPrice: Math.max(100, Math.round((currentPrice * (1 - recommendedDiscountPercent / 100)) / 100) * 100),
+        status: daysLeft < 0 ? 'EXPIRED' : daysLeft <= 3 ? 'URGENT_3D' : daysLeft <= 7 ? 'SOON_7D' : 'UPCOMING',
+      });
+    }
+
+    items.sort((a, b) => a.daysLeft - b.daysLeft);
+    const sliced = items.slice(0, limit);
+    const expiredCount = items.filter((i) => i.status === 'EXPIRED').length;
+    const urgentCount = items.filter((i) => i.status === 'URGENT_3D' || i.status === 'SOON_7D').length;
+
+    return {
+      tool: 'get_expiring_products',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'Product Batches & Expiry Scanner',
+        methodology: `Keyingi ${daysAhead} kun ichida muddati tugaydigan partiyalar`,
+      }),
+      data: {
+        totalFound: items.length,
+        expiredCount,
+        urgentCount,
+        items: sliced,
+        suggestedBulkPriceItems: sliced
+          .filter((i) => i.daysLeft >= 0)
+          .slice(0, 20)
+          .map((i) => ({ productId: i.productId, newPrice: i.recommendedPrice })),
+      },
+      summary:
+        items.length === 0
+          ? `Keyingi ${daysAhead} kun ichida muddati yaqinlashayotgan partiyalar topilmadi.`
+          : `${items.length} ta muddati yaqin/o‘tgan tovar aniqlandi (muddati o‘tgan: ${expiredCount} ta, 7 kun ichida: ${urgentCount} ta).`,
+    };
+  },
+
+  get_low_stock_grouped_by_supplier: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_low_stock_grouped_by_supplier');
+    const maxStock = isFinite(Number(args.maxStock)) && Number(args.maxStock) >= 0 ? Number(args.maxStock) : undefined;
+    const limit = Math.min(100, Math.max(5, Number(args.limit) || 50));
+
+    const products = db.getProducts(false);
+    const suppliers = db.getSuppliers();
+    const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+    const supplierByName = new Map(suppliers.map((s) => [s.name.toLowerCase(), s]));
+
+    // Map productId -> most recent supplier from purchase orders / purchases
+    const lastSupplierForProduct = new Map<string, { id?: string; name: string; phone?: string }>();
+    const pos = typeof db.getPurchaseOrders === 'function' ? db.getPurchaseOrders() : [];
+    for (const po of pos) {
+      for (const it of po.items || []) {
+        if (it.productId && !lastSupplierForProduct.has(it.productId)) {
+          const sup = supplierById.get(po.supplierId);
+          lastSupplierForProduct.set(it.productId, {
+            id: po.supplierId,
+            name: po.supplierName || sup?.name || 'Ta’minotchi',
+            phone: po.supplierPhone || sup?.phone,
+          });
+        }
+      }
+    }
+
+    const lowStock = products
+      .filter((p) => {
+        if (p.is_available === false) return false;
+        const stock = Number((p as any).stock_quantity ?? p.stock ?? 0);
+        const threshold = maxStock !== undefined ? maxStock : Number((p as any).low_stock_threshold ?? (p as any).minStock ?? 5);
+        return stock <= threshold;
+      })
+      .slice(0, limit);
+
+    const groupsMap = new Map<string, {
+      supplierId?: string;
+      supplierName: string;
+      supplierPhone?: string;
+      estimatedTotal: number;
+      items: Array<{ productId: string; name: string; currentStock: number; reorderQty: number; unitCost: number; lineTotal: number }>;
+    }>();
+
+    for (const prod of lowStock) {
+      const stock = Number((prod as any).stock_quantity ?? prod.stock ?? 0);
+      const reorderQty = Math.max(10, Math.round(Number((prod as any).minStock ?? 10) * 2 - stock));
+      const unitCost = Number((prod as any).cost_price ?? (prod as any).costPrice ?? Math.round((prod.price || 0) * 0.7));
+      const directSupName = String((prod as any).supplier || (prod as any).supplierName || '').trim();
+      const matchedSup =
+        lastSupplierForProduct.get(prod.id) ||
+        (directSupName ? { id: supplierByName.get(directSupName.toLowerCase())?.id, name: directSupName, phone: supplierByName.get(directSupName.toLowerCase())?.phone } : undefined) ||
+        { id: undefined, name: 'Biriktirilmagan ta’minotchi', phone: undefined };
+
+      const key = matchedSup.id || matchedSup.name;
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, {
+          supplierId: matchedSup.id,
+          supplierName: matchedSup.name,
+          supplierPhone: matchedSup.phone,
+          estimatedTotal: 0,
+          items: [],
+        });
+      }
+      const g = groupsMap.get(key)!;
+      const lineTotal = reorderQty * unitCost;
+      g.estimatedTotal += lineTotal;
+      g.items.push({
+        productId: prod.id,
+        name: prod.name_uz || prod.nameUz || prod.id,
+        currentStock: stock,
+        reorderQty,
+        unitCost,
+        lineTotal,
+      });
+    }
+
+    const groups = [...groupsMap.values()].map((g) => {
+      const messageLines = [
+        `Assalomu alaykum, ${g.supplierName}!`,
+        `SAHAR.UZ do‘koniga quyidagi mahsulotlarga buyurtma beramiz:`,
+        ...g.items.map((it, idx) => `${idx + 1}. ${it.name} — ${it.reorderQty} dona`),
+        `Taxminiy summa: ${g.estimatedTotal.toLocaleString()} so‘m`,
+        `Yetkazib berish vaqtini tasdiqlab yuboring, iltimos.`,
+      ];
+      return {
+        ...g,
+        itemCount: g.items.length,
+        telegramDraft: messageLines.join('\n'),
+      };
+    });
+
+    groups.sort((a, b) => b.itemCount - a.itemCount);
+
+    return {
+      tool: 'get_low_stock_grouped_by_supplier',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'Inventory + Purchase Orders',
+        methodology: 'Kam qolgan tovarlarni ta’minotchi bo‘yicha guruhlash',
+      }),
+      data: {
+        totalLowStockProducts: lowStock.length,
+        supplierGroupCount: groups.length,
+        groups,
+      },
+      summary: `${lowStock.length} ta kam qolgan mahsulot ${groups.length} ta ta’minotchi guruhiga ajratildi va buyurtma xatlari tayyorlandi.`,
+    };
+  },
+
+  audit_catalog_images_and_duplicates: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('audit_catalog_images_and_duplicates');
+    const limit = Math.min(50, Math.max(5, Number(args.limit) || 25));
+    const products = db.getProducts(false);
+
+    const missingImages: Array<{ productId: string; name: string; barcode?: string; currentImage?: string }> = [];
+    const byBarcode = new Map<string, Array<{ id: string; name: string; price: number }>>();
+    const byNormName = new Map<string, Array<{ id: string; name: string; price: number }>>();
+
+    for (const p of products) {
+      const name = String(p.name_uz || p.nameUz || '').trim();
+      const img = String(p.image || (Array.isArray(p.images) ? p.images[0] : '') || '').trim();
+      const isPlaceholder =
+        !img ||
+        img.includes('placeholder') ||
+        img.includes('default') ||
+        img.includes('no-image') ||
+        p.image_verification_status === 'MISSING';
+
+      if (isPlaceholder && missingImages.length < limit) {
+        missingImages.push({ productId: p.id, name, barcode: p.barcode, currentImage: img || undefined });
+      }
+
+      const bc = String(p.barcode || '').trim();
+      if (bc && bc.length >= 6) {
+        const arr = byBarcode.get(bc) || [];
+        arr.push({ id: p.id, name, price: Number(p.price || 0) });
+        byBarcode.set(bc, arr);
+      }
+
+      const norm = name.toLowerCase().replace(/[^a-z0-9а-яёoʻgʻ]/gi, '');
+      if (norm.length >= 4) {
+        const arr = byNormName.get(norm) || [];
+        arr.push({ id: p.id, name, price: Number(p.price || 0) });
+        byNormName.set(norm, arr);
+      }
+    }
+
+    const totalMissingImages = products.filter((p) => {
+      const img = String(p.image || (Array.isArray(p.images) ? p.images[0] : '') || '').trim();
+      return !img || img.includes('placeholder') || img.includes('default') || img.includes('no-image') || p.image_verification_status === 'MISSING';
+    }).length;
+
+    const duplicateBarcodes = [...byBarcode.entries()]
+      .filter(([, arr]) => arr.length > 1)
+      .slice(0, limit)
+      .map(([barcode, items]) => ({ barcode, count: items.length, items }));
+
+    const duplicateNames = [...byNormName.entries()]
+      .filter(([, arr]) => arr.length > 1)
+      .slice(0, limit)
+      .map(([key, items]) => ({ key, count: items.length, items }));
+
+    return {
+      tool: 'audit_catalog_images_and_duplicates',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'Catalog Quality Audit',
+        methodology: 'Rasmsiz/placeholder mahsulotlar hamda shtrix-kod/nom dublikatlari',
+      }),
+      data: {
+        totalActiveProducts: products.length,
+        totalMissingImages,
+        missingImages,
+        duplicateBarcodeCount: [...byBarcode.values()].filter((a) => a.length > 1).length,
+        duplicateBarcodes,
+        duplicateNameCount: [...byNormName.values()].filter((a) => a.length > 1).length,
+        duplicateNames,
+      },
+      summary: `${products.length} ta faol tovardan ${totalMissingImages} tasida rasm yo‘q/standart, ${duplicateBarcodes.length} ta shtrix-kod dublikati va ${duplicateNames.length} ta o‘xshash nomli dublikat guruhi aniqlandi.`,
+    };
+  },
+
+  get_loyalty_and_referral_settings: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_loyalty_and_referral_settings');
+    const cashback = db.getCashbackSettings();
+    const referral = db.getReferralSettings();
+    const promos = db.getPromoCodes();
+    const activePromos = promos.filter((p: any) => p.isActive !== false && p.status !== 'INACTIVE');
+
+    return {
+      tool: 'get_loyalty_and_referral_settings',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        methodology: 'Amaldagi bonus va aksiya sozlamalari', source: 'Cashback, Referral & Promo Settings',
+      }),
+      data: {
+        cashback,
+        referral,
+        totalPromoCodes: promos.length,
+        activePromoCodes: activePromos.length,
+        samplePromos: activePromos.slice(0, 10).map((p: any) => ({
+          code: p.code,
+          discountType: p.discountType,
+          discountValue: p.discountValue,
+          minOrderAmount: p.minOrderAmount,
+          usageCount: p.usageCount ?? p.usedCount ?? 0,
+        })),
+      },
+      summary: `Cashback: ${cashback.isEnabled ? 'YOQIQ' : 'O‘CHIQ'} (${cashback.defaultEarnPercent}% standart), Referal: ${referral.isActive ? 'YOQIQ' : 'O‘CHIQ'} (${referral.referrerBonusAmount.toLocaleString()}/${referral.referredBonusAmount.toLocaleString()} so‘m), Faol promo-kodlar: ${activePromos.length} ta.`,
+    };
+  },
+
+  audit_cashier_shifts_and_cancellations: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('audit_cashier_shifts_and_cancellations');
+    const days = Math.min(90, Math.max(1, Number(args.days) || 7));
+    const limit = Math.min(50, Math.max(5, Number(args.limit) || 20));
+    const cutoffMs = Date.now() - days * 24 * 3600 * 1000;
+
+    const shifts = typeof db.getPosShifts === 'function' ? db.getPosShifts() : [];
+    const recentShifts = shifts.filter((s: any) => {
+      const t = new Date(s.openedAt || s.startedAt || s.createdAt || 0).getTime();
+      return !isFinite(t) || t >= cutoffMs;
+    });
+    const discrepancies = recentShifts
+      .map((s: any) => ({
+        shiftId: s.id,
+        cashierName: s.cashierName || s.openedByName || 'Kassir',
+        status: s.status,
+        openedAt: s.openedAt || s.startedAt,
+        difference: Number(s.cashDifference ?? s.discrepancy ?? 0),
+        expectedCash: Number(s.expectedCash ?? 0),
+        actualCash: Number(s.closingCash ?? s.actualCash ?? 0),
+      }))
+      .filter((s) => Math.abs(s.difference) > 0)
+      .slice(0, limit);
+
+    const openShifts = shifts.filter((s: any) => s.status === 'OPEN').map((s: any) => ({
+      shiftId: s.id,
+      cashierName: s.cashierName || s.openedByName || 'Kassir',
+      openedAt: s.openedAt || s.startedAt,
+    }));
+
+    const orders = db.getOrders();
+    const cancelledOrders = orders
+      .filter((o: any) => {
+        const status = String(o.status || '').toUpperCase();
+        if (status !== 'CANCELLED' && status !== 'REFUNDED') return false;
+        const t = new Date(o.createdAt || o.updatedAt || 0).getTime();
+        return isFinite(t) && t >= cutoffMs;
+      })
+      .slice(0, limit)
+      .map((o: any) => ({
+        orderId: o.id,
+        orderNumber: o.orderNumber || o.id,
+        status: o.status,
+        total: Number(o.totalAmount ?? o.total ?? 0),
+        reason: o.cancelReason || o.notes || '',
+        date: o.createdAt,
+      }));
+
+    const returnsKpi = typeof db.getReturnsKPI === 'function' ? db.getReturnsKPI() : null;
+    const backups = backupService.getBackupsList().slice(0, 5);
+
+    return {
+      tool: 'audit_cashier_shifts_and_cancellations',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'POS Shifts, Orders, Returns & Backups',
+        methodology: `Oxirgi ${days} kunlik smena tafovutlari, bekor qilingan buyurtmalar va backup holati`,
+      }),
+      data: {
+        days,
+        totalRecentShifts: recentShifts.length,
+        openShiftCount: openShifts.length,
+        openShifts,
+        discrepancyCount: discrepancies.length,
+        discrepancies,
+        cancelledOrderCount: cancelledOrders.length,
+        cancelledOrders,
+        returnsKpi,
+        backupCount: backups.length,
+        latestBackup: backups[0] || null,
+      },
+      summary: `Oxirgi ${days} kunda ${recentShifts.length} ta smena (${openShifts.length} ta ochiq, ${discrepancies.length} tasida kassa tafovuti), ${cancelledOrders.length} ta bekor/qaytarilgan buyurtma va ${backups.length} ta zaxira nusxa qayd etilgan.`,
+    };
+  },
+
+  prepare_find_product_images: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_find_product_images', 'FIND_PRODUCT_IMAGE_SUGGESTIONS', args, authContext, conversationId),
+
+  prepare_update_cashback_settings: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_cashback_settings', 'UPDATE_CASHBACK_SETTINGS', args, authContext, conversationId),
+
+  prepare_update_referral_settings: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_referral_settings', 'UPDATE_REFERRAL_SETTINGS', args, authContext, conversationId),
+
+  prepare_create_backup: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_create_backup', 'CREATE_SYSTEM_BACKUP', args, authContext, conversationId),
+
+  // =========================================================================
+  // Round 5: Returns wrapper, Branch Comparison, ABC/Peak Hours/Dead Stock,
+  // Incidents & Printers Status, Apple Shortcuts Setup
+  // =========================================================================
+
+  prepare_record_return: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_record_return', 'RECORD_RETURN_DOC', args, authContext, conversationId),
+
+  get_branches_daily_comparison: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_branches_daily_comparison');
+    const days = Math.min(90, Math.max(1, Number(args.days) || 1));
+    const cutoffMs = Date.now() - days * 24 * 3600 * 1000;
+    const branches = typeof db.getBranches === 'function' ? db.getBranches(false) : [];
+    const orders = db.getOrders().filter((o: any) => {
+      const s = String(o.status || '').toUpperCase();
+      if (s === 'CANCELLED' || s === 'REFUNDED') return false;
+      const t = new Date(o.createdAt || o.date || 0).getTime();
+      return !isFinite(t) || t >= cutoffMs;
+    });
+    const products = db.getProducts(false);
+
+    const rows = (branches.length > 0 ? branches : [{ id: 'default', name: 'Asosiy filial' } as any]).map((b: any) => {
+      const branchOrders = orders.filter((o: any) => {
+        if (branches.length <= 1) return true;
+        const bid = o.branchId || o.branch_id || o.branch || 'default';
+        return bid === b.id || String(bid).toLowerCase() === String(b.name || '').toLowerCase();
+      });
+      const revenue = branchOrders.reduce((s: number, o: any) => s + Number(o.totalAmount ?? o.total ?? 0), 0);
+      const count = branchOrders.length;
+      const avgCheck = count > 0 ? Math.round(revenue / count) : 0;
+      const lowStockCount = products.filter((p: any) => {
+        const st = Number(p.stock_quantity ?? p.stock ?? 0);
+        const th = Number(p.low_stock_threshold ?? p.minStock ?? 5);
+        return st <= th;
+      }).length;
+      return {
+        branchId: b.id,
+        branchName: b.name || b.id,
+        ordersCount: count,
+        revenue: Math.round(revenue),
+        avgCheck,
+        lowStockCount,
+      };
+    });
+
+    rows.sort((a, b) => b.revenue - a.revenue);
+    const totalRevenue = rows.reduce((s, r) => s + r.revenue, 0);
+
+    return {
+      tool: 'get_branches_daily_comparison',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'Branches & Orders SSoT',
+        methodology: `Oxirgi ${days} kun bo‘yicha filiallar savdo va o‘rtacha chek taqqoslovi`,
+      }),
+      data: { days, totalBranches: rows.length, totalRevenue, branches: rows },
+      summary: `${rows.length} ta filial taqqoslandi (oxirgi ${days} kun): jami tushum ${totalRevenue.toLocaleString()} so‘m.`,
+    };
+  },
+
+  get_abc_peak_hours_and_dead_stock: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_abc_peak_hours_and_dead_stock');
+    const days = Math.min(90, Math.max(7, Number(args.days) || 30));
+    const cutoffMs = Date.now() - days * 24 * 3600 * 1000;
+    const orders = db.getOrders().filter((o: any) => {
+      const s = String(o.status || '').toUpperCase();
+      if (s === 'CANCELLED' || s === 'REFUNDED') return false;
+      const t = new Date(o.createdAt || o.date || 0).getTime();
+      return !isFinite(t) || t >= cutoffMs;
+    });
+
+    const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, revenue: 0 }));
+    const revByProduct = new Map<string, { productId: string; name: string; revenue: number; qty: number }>();
+
+    for (const o of orders as any[]) {
+      const dt = new Date(o.createdAt || o.date || Date.now());
+      const tashkentHour = (dt.getUTCHours() + 5) % 24;
+      hourBuckets[tashkentHour].orders += 1;
+      hourBuckets[tashkentHour].revenue += Number(o.totalAmount ?? o.total ?? 0);
+
+      for (const it of o.items || []) {
+        const pid = it.productId || it.id || it.name;
+        if (!pid) continue;
+        const cur = revByProduct.get(pid) || { productId: String(pid), name: String(it.name || it.productName || pid), revenue: 0, qty: 0 };
+        const qty = Number(it.quantity || 1);
+        const lineRev = Number(it.total ?? (Number(it.price || 0) * qty));
+        cur.revenue += lineRev;
+        cur.qty += qty;
+        revByProduct.set(pid, cur);
+      }
+    }
+
+    const sortedProds = [...revByProduct.values()].sort((a, b) => b.revenue - a.revenue);
+    const totalRev = sortedProds.reduce((s, x) => s + x.revenue, 0);
+    let cum = 0;
+    const abcCounts = { A: 0, B: 0, C: 0 };
+    const classA: Array<{ productId: string; name: string; revenue: number; qty: number }> = [];
+    for (const p of sortedProds) {
+      cum += p.revenue;
+      const share = totalRev > 0 ? (cum / totalRev) * 100 : 100;
+      if (share <= 80) {
+        abcCounts.A += 1;
+        if (classA.length < 10) classA.push(p);
+      } else if (share <= 95) {
+        abcCounts.B += 1;
+      } else {
+        abcCounts.C += 1;
+      }
+    }
+
+    const peakHours = [...hourBuckets]
+      .sort((a, b) => b.orders - a.orders || b.revenue - a.revenue)
+      .slice(0, 5)
+      .filter((h) => h.orders > 0)
+      .map((h) => ({ hourLabel: `${String(h.hour).padStart(2, '0')}:00–${String((h.hour + 1) % 24).padStart(2, '0')}:00`, orders: h.orders, revenue: Math.round(h.revenue) }));
+
+    const activeProducts = db.getProducts(false);
+    const deadStock = activeProducts
+      .filter((p: any) => {
+        const stock = Number(p.stock_quantity ?? p.stock ?? 0);
+        return stock > 0 && !revByProduct.has(p.id);
+      })
+      .map((p: any) => {
+        const stock = Number(p.stock_quantity ?? p.stock ?? 0);
+        const cost = Number(p.cost_price ?? p.costPrice ?? Math.round((p.price || 0) * 0.7));
+        return {
+          productId: p.id,
+          name: p.name_uz || p.nameUz || p.id,
+          stock,
+          frozenCapital: Math.round(stock * cost),
+          price: Number(p.price || 0),
+        };
+      })
+      .sort((a, b) => b.frozenCapital - a.frozenCapital);
+
+    const totalFrozenCapital = deadStock.reduce((s, d) => s + d.frozenCapital, 0);
+
+    return {
+      tool: 'get_abc_peak_hours_and_dead_stock',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        source: 'Orders & Catalog Analytics',
+        methodology: `Oxirgi ${days} kunlik ABC Pareto (80/15/5), eng band soatlar va o‘lik zaxira`,
+      }),
+      data: {
+        days,
+        abcCounts,
+        topClassA: classA,
+        peakHours,
+        deadStockCount: deadStock.length,
+        totalFrozenCapital,
+        topDeadStock: deadStock.slice(0, 15),
+      },
+      summary: `Oxirgi ${days} kun: A-sinf ${abcCounts.A} ta, B-sinf ${abcCounts.B} ta, C-sinf ${abcCounts.C} ta; sotilmagan «o‘lik zaxira» ${deadStock.length} ta (muzlagan mablag‘: ${totalFrozenCapital.toLocaleString()} so‘m).`,
+    };
+  },
+
+  get_system_incidents_and_printers_status: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_system_incidents_and_printers_status');
+    const activeIncidents = typeof incidentAlertService.getActiveIncidents === 'function' ? incidentAlertService.getActiveIncidents() : [];
+    const recentIncidents = typeof incidentAlertService.getIncidentHistory === 'function' ? incidentAlertService.getIncidentHistory(10) : [];
+    const serviceSnapshots = typeof incidentAlertService.getServiceSnapshots === 'function' ? incidentAlertService.getServiceSnapshots() : [];
+    const printers = typeof db.getPrinters === 'function' ? db.getPrinters() : [];
+    const backups = backupService.getBackupsList().slice(0, 3);
+
+    return {
+      tool: 'get_system_incidents_and_printers_status',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({
+        methodology: 'Ogohlantirishlar va qurilmalar holati', source: 'Incident Alert Service, POS Printers & Backups',
+      }),
+      data: {
+        activeIncidentCount: activeIncidents.length,
+        activeIncidents,
+        recentIncidents,
+        serviceSnapshots,
+        printerCount: printers.length,
+        printers: printers.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          type: p.type,
+          connectionType: p.connectionType,
+          ipAddress: p.ipAddress,
+          isDefault: p.isDefault,
+          status: p.status || 'CONFIGURED',
+        })),
+        latestBackup: backups[0] || null,
+      },
+      summary: `Faol xatoliklar (incidents): ${activeIncidents.length} ta, sozlangan printerlar: ${printers.length} ta, tizim servislari: ${serviceSnapshots.length} ta.`,
+    };
+  },
+
+  get_shortcuts_and_quick_templates: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_shortcuts_and_quick_templates');
+    const baseUrl = process.env.APP_URL || 'https://sahar.uz';
+    const shortcutsInfo = jarvisAppleShortcutsService.getShortcutsSetupInfo(baseUrl);
+    return {
+      tool: 'get_shortcuts_and_quick_templates',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Ovozli buyruqlar ro‘yxati', source: 'Apple Shortcuts & Quick Voice Templates' }),
+      data: {
+        shortcutsInfo,
+        quickVoiceCommands: [
+          'Bugungi savdo va sof foydani ayt',
+          'Muddati yaqinlashayotgan tovarlarni tekshir',
+          'Kam qolgan tovarlar bo‘yicha PO xatini tayyorla',
+          'Filiallarni solishtirib ber',
+          'Bazadan zaxira nusxa ol',
+        ],
+      },
+      summary: 'iPhone Apple Shortcuts sozlamalari va tezkor ovozli buyruqlar shablonlari tayyor.',
+    };
+  },
+
+  // =========================================================================
+  // Round 6: Owner Macros, Direct Customer Telegram, Store Settings
+  // =========================================================================
+
+  run_owner_macro: (args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('run_owner_macro');
+    const raw = String(args.macroType || 'MORNING_CHECK').toUpperCase();
+    const macroType = raw.includes('WEEK') || raw.includes('HAFTA') ? 'WEEKLY_CONTROL' : 'MORNING_CHECK';
+
+    if (macroType === 'MORNING_CHECK') {
+      const sales = saharAiTools.get_today_sales({}, authContext);
+      const lowStock = saharAiTools.get_low_stock_products({ threshold: 5 }, authContext);
+      const expiring = saharAiTools.get_expiring_products({ daysAhead: 7, includeExpired: true, limit: 10 }, authContext);
+      const sys = saharAiTools.get_system_incidents_and_printers_status({}, authContext);
+      return {
+        tool: 'run_owner_macro',
+        timestamp: getTashkentDateString(),
+        meta: buildMeta({ methodology: 'Ertalabki nazorat ko‘rsatkichlari', source: 'SAHAR AI Macro: Ertalabki tekshiruv' }),
+        data: {
+          macroType: 'MORNING_CHECK',
+          salesSummary: sales.summary,
+          salesData: sales.data,
+          lowStockSummary: lowStock.summary,
+          expiringSummary: expiring.summary,
+          expiringCount: expiring.data?.totalFound ?? 0,
+          expiredCount: expiring.data?.expiredCount ?? 0,
+          systemSummary: sys.summary,
+          activeIncidents: sys.data?.activeIncidentCount ?? 0,
+          printerCount: sys.data?.printerCount ?? 0,
+        },
+        summary: `Ertalabki tekshiruv tayyor: ${sales.summary} | ${lowStock.summary} | ${expiring.summary} | ${sys.summary}`,
+      };
+    }
+
+    const sales7d = saharAiTools.get_sales_by_period({ period: '7d' });
+    const lowMargin = saharAiTools.scan_low_margin_products({ limit: 15 }, authContext);
+    const abc = saharAiTools.get_abc_peak_hours_and_dead_stock({ days: 30 }, authContext);
+    const winback = saharAiTools.get_inactive_customers_for_winback({ inactiveDays: 30, limit: 10 }, authContext);
+    const suppliers = saharAiTools.get_supplier_analytics({ onlyWithDebt: true });
+
+    return {
+      tool: 'run_owner_macro',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: '7 kunlik savdo va 30 kunlik mahsulot tahlili', source: 'SAHAR AI Macro: Haftalik nazorat' }),
+      data: {
+        macroType: 'WEEKLY_CONTROL',
+        sales7dSummary: sales7d.summary,
+        lowMarginSummary: lowMargin.summary,
+        abcDeadStockSummary: abc.summary,
+        winbackSummary: winback.summary,
+        supplierDebtSummary: suppliers.summary,
+      },
+      summary: `Haftalik nazorat tayyor: ${sales7d.summary} | ${lowMargin.summary} | ${abc.summary} | ${winback.summary} | ${suppliers.summary}`,
+    };
+  },
+
+  get_store_settings_summary: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_store_settings_summary');
+    const s = db.getSystemSettings();
+    const safe = {
+      store_name: s.store_name || 'SAHAR.UZ',
+      slogan: s.slogan || '',
+      support_phone: s.support_phone || '',
+      store_address: s.store_address || '',
+      delivery_working_hours: s.delivery_working_hours || '06:00 - 23:00',
+      working_hours: (s as any).working_hours || '08:00 - 23:00',
+      store_closed_for_maintenance: Boolean((s as any).store_closed_for_maintenance),
+      bot_username: s.bot_username || '@saharUz_bot',
+      currency: s.currency || 'UZS',
+    };
+    return {
+      tool: 'get_store_settings_summary',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Ochiq sozlamalar', source: 'Store System Settings (public non-secret fields)' }),
+      data: safe,
+      summary: `${safe.store_name} | Ish vaqti: ${safe.working_hours} (yetkazib berish: ${safe.delivery_working_hours}) | Tel: ${safe.support_phone || 'kiritilmagan'} | Profilaktika: ${safe.store_closed_for_maintenance ? 'YOQIQ' : 'O‘CHIQ'}.`,
+    };
+  },
+
+  prepare_send_direct_telegram: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_send_direct_telegram', 'SEND_DIRECT_TELEGRAM_MESSAGE', args, authContext, conversationId),
+
+  prepare_update_store_settings: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_store_settings', 'UPDATE_STORE_SETTINGS', args, authContext, conversationId),
+
+  // =========================================================================
+  // Round 7: Terminals/Deliveries, Auto-Print, Staff Directory/Status,
+  // Test Cleanup & Cloud Sync Status, Waybill OCR Guide, Business Rules
+  // =========================================================================
+
+  get_terminals_and_live_deliveries: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_terminals_and_live_deliveries');
+    const capabilities = typeof terminalAdapterRegistry.listCapabilities === 'function' ? terminalAdapterRegistry.listCapabilities() : [];
+    const reconciliation = typeof paymentTerminalPlatform.getReconciliationReport === 'function' ? paymentTerminalPlatform.getReconciliationReport() : null;
+    const hub = getFixedStoreOriginHub();
+
+    const activeOrders = db.getOrders().filter((o: any) => {
+      const s = String(o.status || '').toUpperCase();
+      return ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP', 'DELIVERING', 'ON_THE_WAY'].includes(s);
+    });
+    const now = Date.now();
+    const delayedOrders = activeOrders.filter((o: any) => {
+      const t = new Date(o.createdAt || o.date || now).getTime();
+      return isFinite(t) && (now - t) > 45 * 60 * 1000;
+    });
+    const couriers = db.getCouriers();
+    const onlineCouriers = couriers.filter((c: any) => ['ONLINE', 'AVAILABLE', 'DELIVERING', 'PICKED_UP', 'BUSY'].includes(String(c.status || '').toUpperCase()));
+
+    return {
+      tool: 'get_terminals_and_live_deliveries',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'To‘lov va yetkazish sozlamalari', source: 'Payment Terminal Platform & Geo Routing Hub' }),
+      data: {
+        storeHub: { name: hub.name, lat: hub.latitude, lon: hub.longitude },
+        terminalProviders: capabilities,
+        terminalReconciliation: reconciliation,
+        activeOrderCount: activeOrders.length,
+        delayedOrderCount: delayedOrders.length,
+        delayedOrders: delayedOrders.slice(0, 10).map((o: any) => ({
+          id: o.id,
+          orderNumber: o.orderNumber || o.id,
+          status: o.status,
+          total: Number(o.totalAmount ?? o.total ?? 0),
+        })),
+        totalCouriers: couriers.length,
+        onlineCourierCount: onlineCouriers.length,
+        onlineCouriers: onlineCouriers.slice(0, 15).map((c: any) => ({ id: c.id, name: c.name, status: c.status, phone: c.phone })),
+      },
+      summary: `Terminallar: ${capabilities.length} ta adapter | Faol buyurtmalar: ${activeOrders.length} ta (kechikayotgan >45 daq: ${delayedOrders.length} ta) | Onlayn kuryerlar: ${onlineCouriers.length}/${couriers.length}.`,
+    };
+  },
+
+  get_staff_directory: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_staff_directory');
+    const couriers = db.getCouriers().map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      phone: c.phone,
+      status: c.status,
+      vehicle: c.vehicle || c.vehicleType,
+    }));
+    const employees = db.getPosEmployees().map((e) => sanitizeEmployeePublic(e));
+    return {
+      tool: 'get_staff_directory',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Xodimlar ro‘yxati', source: 'Couriers & POS Employees Directory (sanitized)' }),
+      data: {
+        courierCount: couriers.length,
+        couriers: couriers.slice(0, 30),
+        employeeCount: employees.length,
+        employees: employees.slice(0, 30),
+      },
+      summary: `Kuryerlar: ${couriers.length} ta | POS xodimlar/kassirlar: ${employees.length} ta.`,
+    };
+  },
+
+  get_cleanup_and_cloud_status: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_cleanup_and_cloud_status');
+    const analysis = analyzeTestData();
+    const totalTestRecords =
+      (analysis.testOrderIds?.size || 0) +
+      (analysis.testOfflineSaleIds?.size || 0) +
+      (analysis.testCustomerIds?.size || 0) +
+      (analysis.testCourierIds?.size || 0) +
+      (analysis.testSupportTicketIds?.size || 0);
+    const cloudConnected = typeof cloudPersistenceService.isConnected === 'function' ? cloudPersistenceService.isConnected() : false;
+    const cloudAuthMode = typeof cloudPersistenceService.getServerAuthMode === 'function' ? cloudPersistenceService.getServerAuthMode() : 'unknown';
+    const cloudWriteAllowed = typeof cloudPersistenceService.isCloudWriteAllowed === 'function' ? cloudPersistenceService.isCloudWriteAllowed() : false;
+
+    return {
+      tool: 'get_cleanup_and_cloud_status',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Takrorlanmas test yozuvlari soni', source: 'Test Data Cleanup & Cloud Persistence Service' }),
+      data: {
+        testDataCandidates: {
+          orders: analysis.testOrderIds?.size || 0,
+          offlineSales: analysis.testOfflineSaleIds?.size || 0,
+          customers: analysis.testCustomerIds?.size || 0,
+          couriers: analysis.testCourierIds?.size || 0,
+          tickets: analysis.testSupportTicketIds?.size || 0,
+          total: totalTestRecords,
+        },
+        cloud: {
+          connected: cloudConnected,
+          authMode: cloudAuthMode,
+          writeAllowed: cloudWriteAllowed,
+        },
+      },
+      summary: `Test yozuvlar: ${totalTestRecords} ta (buyurtma: ${analysis.testOrderIds?.size || 0}, POS: ${analysis.testOfflineSaleIds?.size || 0}, mijoz: ${analysis.testCustomerIds?.size || 0}) | Bulut sinxronizatsiyasi: ${cloudConnected ? 'ULANGAN' : 'LOKAL'} (${cloudAuthMode}).`,
+    };
+  },
+
+  get_business_rules_and_memory: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_business_rules_and_memory');
+    const items = db.getAiKnowledgeItems().filter((k) => k.isActive && !k.archived);
+    const adminRules = items.filter((k) => !k.isSystem).slice(0, 20);
+    const systemPolicies = items.filter((k) => k.isSystem).slice(0, 10);
+    return {
+      tool: 'get_business_rules_and_memory',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Saqlangan biznes qoidalari', source: 'SAHAR AI Knowledge Base & Permanent Rules' }),
+      data: {
+        totalActiveItems: items.length,
+        adminRuleCount: adminRules.length,
+        adminRules: adminRules.map((r) => ({ id: r.id, title: r.title, content: r.content, category: r.category })),
+        systemPolicies: systemPolicies.map((r) => ({ id: r.id, title: r.title, category: r.category })),
+      },
+      summary: `AI xotirasida ${adminRules.length} ta shaxsiy biznes qoidasi va ${systemPolicies.length} ta tizim siyosati faol.`,
+    };
+  },
+
+  get_waybill_ocr_status: (_args: Record<string, any> = {}, authContext?: UserAuthContext): ToolResult => {
+    if (!isDigitalAdminContext(authContext)) return digitalAdminDenied('get_waybill_ocr_status');
+    const recentInvoices = typeof db.getAiSmartInvoices === 'function' ? db.getAiSmartInvoices().slice(0, 10) : [];
+    return {
+      tool: 'get_waybill_ocr_status',
+      timestamp: getTashkentDateString(),
+      meta: buildMeta({ methodology: 'Hujjatni tanish jarayoni holati', source: 'Waybill / Invoice OCR Pipeline' }),
+      data: {
+        supportedFormats: ['JPG', 'PNG', 'WEBP', 'PDF'],
+        recentCount: recentInvoices.length,
+        recentInvoices: recentInvoices.map((inv: any) => ({
+          id: inv.id,
+          supplierName: inv.supplierName,
+          status: inv.status,
+          totalAmount: inv.totalAmount,
+          itemCount: Array.isArray(inv.items) ? inv.items.length : 0,
+        })),
+        instruction: 'Nakladnoy rasmini yoki PDF faylini chatdagi skrepka/kamera tugmasi orqali yuklang — AI tovarlarni o‘qib, kirim va narx yangilash kartalarini tayyorlaydi.',
+      },
+      summary: `Waybill OCR tayyor (JPG/PNG/WEBP/PDF). Oxirgi tahlil qilingan nakladnoylar: ${recentInvoices.length} ta.`,
+    };
+  },
+
+  prepare_print_job: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_print_job', 'TRIGGER_PRINT_JOB', args, authContext, conversationId),
+
+  prepare_update_staff_status: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_update_staff_status', 'UPDATE_STAFF_STATUS', args, authContext, conversationId),
+
+  prepare_cleanup_test_data: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_cleanup_test_data', 'CLEANUP_TEST_DATA', args, authContext, conversationId),
+
+  prepare_save_business_rule: (args: Record<string, any>, authContext?: UserAuthContext, conversationId?: string): ToolResult =>
+    prepareToolWrapper('prepare_save_business_rule', 'SAVE_BUSINESS_RULE', args, authContext, conversationId),
 };
 
 function prepareToolWrapper(
@@ -2067,6 +3374,10 @@ export const saharAiFunctionDeclarations: FunctionDeclaration[] = [
         price: { type: Type.NUMBER },
         cost_price: { type: Type.NUMBER },
         is_available: { type: Type.BOOLEAN },
+        description_uz: { type: Type.STRING, description: 'O‘zbekcha sotuvchi tavsif' },
+        description_ru: { type: Type.STRING, description: 'Ruscha sotuvchi tavsif' },
+        brand: { type: Type.STRING },
+        unit: { type: Type.STRING },
       },
       required: ['query'],
     },
@@ -2179,6 +3490,107 @@ export const saharAiFunctionDeclarations: FunctionDeclaration[] = [
       required: ['titleUz', 'discountValue'],
     },
   },
+  {
+    name: 'prepare_create_banner',
+    description: 'Bosh sahifa uchun yangi reklama/aksiya bannerini tayyorlash (admin tasdig‘idan so‘ng saqlanadi).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Banner sarlavhasi (masalan: Bahorgi 20% chegirma)' },
+        subtitle: { type: Type.STRING, description: 'Qisqa izoh matni' },
+        image: { type: Type.STRING, description: 'Rasm URL manzili (ixtiyoriy, https:// yoki /assets/...)' },
+        button_text: { type: Type.STRING, description: 'Tugma matni (masalan: Xarid qilish)' },
+        discount_label: { type: Type.STRING, description: 'Chegirma nishoni (masalan: -20%)' },
+        target_type: { type: Type.STRING, description: 'PRODUCT | CATEGORY | URL | NONE' },
+        target_id: { type: Type.STRING },
+        target_url: { type: Type.STRING },
+        status: { type: Type.STRING, description: 'INACTIVE (qoralama, default) yoki ACTIVE' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'get_banners_list',
+    description: 'Mavjud reklama bannerlari ro‘yxatini (ID, sarlavha, ACTIVE/INACTIVE holat) olish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_update_banner',
+    description: 'Mavjud bannerni tahrirlash yoki ACTIVE/INACTIVE holatini o‘zgartirish (admin tasdig‘idan so‘ng qo‘llanadi).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        bannerId: { type: Type.STRING, description: 'Banner ID yoki sarlavhasi' },
+        query: { type: Type.STRING },
+        newTitle: { type: Type.STRING },
+        subtitle: { type: Type.STRING },
+        image: { type: Type.STRING },
+        button_text: { type: Type.STRING },
+        discount_label: { type: Type.STRING },
+        target_type: { type: Type.STRING },
+        target_url: { type: Type.STRING },
+        status: { type: Type.STRING, description: 'ACTIVE yoki INACTIVE' },
+      },
+      required: ['bannerId'],
+    },
+  },
+  {
+    name: 'prepare_delete_banner',
+    description: 'Mavjud bannerni o‘chirish uchun tasdiqlash kartasini tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        bannerId: { type: Type.STRING, description: 'O‘chiriladigan banner ID yoki nomi' },
+        query: { type: Type.STRING },
+      },
+      required: ['bannerId'],
+    },
+  },
+  {
+    name: 'prepare_create_flash_sale',
+    description: 'Vaqt bilan cheklangan Flash Sale aksiyasini yaratish (admin tasdig‘idan so‘ng saqlanadi, max 50% chegirma).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        nameUz: { type: Type.STRING, description: 'Aksiya nomi' },
+        descriptionUz: { type: Type.STRING },
+        discountType: { type: Type.STRING, description: 'PERCENTAGE yoki FIXED_AMOUNT' },
+        discountValue: { type: Type.NUMBER, description: 'Chegirma qiymati (foiz yoki so‘m)' },
+        durationHours: { type: Type.NUMBER, description: 'Davomiyligi soatlarda (default 24)' },
+        productQuery: { type: Type.STRING, description: 'Aksiya qo‘llanadigan mahsulot nomi (ixtiyoriy)' },
+        badgeTextUz: { type: Type.STRING },
+        minOrderAmount: { type: Type.NUMBER },
+        usageLimit: { type: Type.NUMBER },
+      },
+      required: ['nameUz', 'discountValue'],
+    },
+  },
+  {
+    name: 'prepare_telegram_broadcast',
+    description: '@saharUz_bot orqali mijozlarga Telegram xabarnoma yuborishni tayyorlash (admin tasdig‘isiz yuborilmaydi).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        text: { type: Type.STRING, description: 'Telegram xabar matni' },
+        imageUrl: { type: Type.STRING, description: 'Ixtiyoriy rasm URL (https://)' },
+        audience: { type: Type.STRING, description: 'ALL | VIP | ACTIVE_30D | INACTIVE_30D | SINGLE_TEST' },
+        testChatId: { type: Type.STRING, description: 'Faqat SINGLE_TEST uchun Telegram chat ID' },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: 'scan_low_margin_products',
+    description: 'Zararda sotilayotgan, past marjali yoki tannarxi oshgan mahsulotlarni topish va suggestedBulkItems narx oshirish taklifini qaytarish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        minMarginPercent: { type: Type.NUMBER, description: 'Minimal marja foizi (default 12)' },
+        targetMarginPercent: { type: Type.NUMBER, description: 'Tavsiya etiladigan maqsadli marja % (default 20)' },
+        limit: { type: Type.NUMBER, description: 'Natija limiti (default 20)' },
+      },
+    },
+  },
   // Digital Administrator 2.0 & Module 24 Declarations
   {
     name: 'get_command_center_summary',
@@ -2287,12 +3699,506 @@ export const saharAiFunctionDeclarations: FunctionDeclaration[] = [
     },
   },
   {
+    name: 'get_bundles_list',
+    description: 'Mavjud kombo (to‘plam) mahsulotlar ro‘yxatini olish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_create_bundle',
+    description: 'Bir nechta mahsulotdan chegirmali kombo (to‘plam) yaratish (admin tasdig‘idan so‘ng saqlanadi).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        nameUz: { type: Type.STRING, description: 'Kombo nomi (masalan: Nonushta kombo)' },
+        descriptionUz: { type: Type.STRING },
+        discountPercent: { type: Type.NUMBER, description: 'Foiz chegirma (masalan 10)' },
+        bundlePrice: { type: Type.NUMBER, description: 'Yakuniy qat’iy narx (ixtiyoriy)' },
+        badgeUz: { type: Type.STRING },
+        items: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              productId: { type: Type.STRING, description: 'Mahsulot ID yoki nomi' },
+              quantity: { type: Type.NUMBER },
+            },
+          },
+        },
+      },
+      required: ['nameUz', 'items'],
+    },
+  },
+  {
+    name: 'get_categories_list',
+    description: 'Katalog kategoriyalari (bo‘limlari) ro‘yxatini olish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_create_category',
+    description: 'Yangi kategoriya yaratish (tasdiqlash kartasi bilan).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name_uz: { type: Type.STRING },
+        name_ru: { type: Type.STRING },
+        icon: { type: Type.STRING },
+        description_uz: { type: Type.STRING },
+      },
+      required: ['name_uz'],
+    },
+  },
+  {
+    name: 'prepare_update_category',
+    description: 'Mavjud kategoriyani tahrirlash yoki faol/yashirin holatini o‘zgartirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        categoryId: { type: Type.STRING, description: 'Kategoriya ID yoki nomi' },
+        newNameUz: { type: Type.STRING },
+        newNameRu: { type: Type.STRING },
+        icon: { type: Type.STRING },
+        is_active: { type: Type.BOOLEAN },
+      },
+      required: ['categoryId'],
+    },
+  },
+  {
+    name: 'prepare_toggle_product_availability',
+    description: 'Mahsulotni sotuvdan vaqtincha yashirish yoki qayta sotuvga chiqarish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        productId: { type: Type.STRING, description: 'Mahsulot ID yoki nomi' },
+        isAvailable: { type: Type.BOOLEAN },
+        reason: { type: Type.STRING },
+      },
+      required: ['productId', 'isAvailable'],
+    },
+  },
+  {
+    name: 'get_couriers_and_delivery_config',
+    description: 'Kuryerlar ro‘yxati va joriy yetkazib berish tariflari/bepul chegarasini olish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_assign_courier',
+    description: 'Buyurtmaga kuryer biriktirish (tasdiqlash kartasi bilan).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        orderId: { type: Type.STRING, description: 'Buyurtma ID yoki raqami' },
+        courierId: { type: Type.STRING, description: 'Kuryer ID yoki ismi' },
+      },
+      required: ['orderId', 'courierId'],
+    },
+  },
+  {
+    name: 'prepare_update_delivery_config',
+    description: 'Yetkazib berish narxi, bepul yetkazib berish chegarasi yoki minimal buyurtma summasini o‘zgartirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        standardDeliveryFee: { type: Type.NUMBER },
+        expressDeliveryFee: { type: Type.NUMBER },
+        freeDeliveryThreshold: { type: Type.NUMBER },
+        minOrderAmount: { type: Type.NUMBER },
+        perKmFee: { type: Type.NUMBER },
+        baseDeliveryFee: { type: Type.NUMBER },
+        maxDeliveryRadiusKm: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'get_customer_reviews',
+    description: 'Mijoz sharhlari (otzivlar) ro‘yxatini olish (past baholi yoki javobsiz sharhlarni filtrlash mumkin).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        maxRating: { type: Type.NUMBER },
+        status: { type: Type.STRING, description: 'PUBLISHED | HIDDEN | FLAGGED' },
+        unansweredOnly: { type: Type.BOOLEAN },
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'prepare_moderate_review',
+    description: 'Mijoz sharhiga javob yozish yoki holatini (PUBLISHED / HIDDEN / FLAGGED) o‘zgartirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        reviewId: { type: Type.STRING },
+        status: { type: Type.STRING, description: 'PUBLISHED | HIDDEN | FLAGGED' },
+        replyMessage: { type: Type.STRING, description: 'Mijozga muloyim javob matni' },
+      },
+      required: ['reviewId'],
+    },
+  },
+  {
+    name: 'send_daily_briefing_telegram_now',
+    description: 'Bugungi savdo, ombor va zararda/kam marjadagi tovarlar hisobotini hozirning o‘zida Super Admin Telegramiga yuborish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_configure_daily_briefing',
+    description: 'Ertalabki/kechki avtomatik Telegram kunlik hisobot vaqtini va yoqish/o‘chirish holatini sozlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        enabled: { type: Type.BOOLEAN },
+        sendTelegram: { type: Type.BOOLEAN },
+        scheduleTimeHHMM: { type: Type.STRING, description: 'Masalan: 09:00 yoki 21:00' },
+      },
+    },
+  },
+  {
+    name: 'compare_price_list_csv',
+    description: 'Excel/CSV narxlar ro‘yxatini (id/sku/barcode, yangi narx) joriy baza bilan solishtirib, suggestedBulkItems qaytarish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        csvText: { type: Type.STRING, description: 'Qatorma-qator CSV/TSV narxlar matni' },
+        roundingStep: { type: Type.STRING, description: 'NONE | 100 | 500 | 1000' },
+      },
+      required: ['csvText'],
+    },
+  },
+  {
+    name: 'get_inactive_customers_for_winback',
+    description: 'Oxirgi 30+ kunda xarid qilmagan (yo‘qolgan) mijozlar va ularning Telegram sonini aniqlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        daysInactive: { type: Type.NUMBER, description: 'Necha kun faolsiz (default 30)' },
+      },
+    },
+  },
+  {
+    name: 'find_products_missing_descriptions',
+    description: 'Tavsifi yo‘q yoki qisqa bo‘lgan mahsulotlarni topish (SEO/katalog sifatini oshirish uchun).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        minLength: { type: Type.NUMBER, description: 'Minimal tavsif uzunligi (default 15)' },
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'prepare_pay_supplier_debt',
+    description: 'Yetkazib beruvchi qarzini atomik to‘lash uchun tasdiqlash kartasini tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        supplierId: { type: Type.STRING, description: 'Ta’minotchi ID yoki nomi' },
+        amount: { type: Type.NUMBER, description: 'To‘lov summasi (so‘m)' },
+        sourceType: { type: Type.STRING, description: 'TODAY_CASH | BANK_TRANSFER | CLICK | HUMO | UZCARD | TERMINAL | OTHER' },
+        note: { type: Type.STRING },
+      },
+      required: ['supplierId', 'amount'],
+    },
+  },
+  {
+    name: 'prepare_create_expense',
+    description: 'Do‘kon xarajatini (ijara, svet, maosh, mayda xarajat) tasdiqlash kartasi orqali kiritish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        category: { type: Type.STRING, description: 'Xarajat turi (masalan: Elektr energiya, Ijara)' },
+        amount: { type: Type.NUMBER, description: 'Summa (so‘m)' },
+        paymentMethod: { type: Type.STRING, description: 'CASH | CARD | BANK_TRANSFER' },
+        description: { type: Type.STRING },
+      },
+      required: ['amount'],
+    },
+  },
+  {
     name: 'prepare_confirm_shift_handover',
     description: 'Smena topshirish hisobotini tasdiqlash uchun tayyorlash.',
     parameters: {
       type: Type.OBJECT,
       properties: { handoverId: { type: Type.STRING }, notes: { type: Type.STRING } },
       required: ['handoverId'],
+    },
+  },
+  {
+    name: 'get_expiring_products',
+    description: 'Muddati o‘tgan yoki yaqinlashayotgan partiya/mahsulotlarni topib, chegirma (markdown) taklifini tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        daysAhead: { type: Type.NUMBER, description: 'Necha kun oldinga tekshirilsin (default 30)' },
+        includeExpired: { type: Type.BOOLEAN },
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'get_low_stock_grouped_by_supplier',
+    description: 'Kam qolgan tovarlarni ta’minotchi bo‘yicha guruhlab, Telegram/WhatsApp buyurtma (PO) xatlarini tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        maxStock: { type: Type.NUMBER },
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'audit_catalog_images_and_duplicates',
+    description: 'Rasmsiz/placeholder mahsulotlarni hamda shtrix-kod va nom bo‘yicha dublikatlarni aniqlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'get_loyalty_and_referral_settings',
+    description: 'Joriy cashback, referal bonus sozlamalari va faol promo-kod/vaucherlar holatini olish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {},
+    },
+  },
+  {
+    name: 'audit_cashier_shifts_and_cancellations',
+    description: 'Kassir smenalari tafovutlari, ochiq smenalar, bekor qilingan buyurtmalar va backup holatini tekshirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Necha kunlik audit (default 7)' },
+        limit: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'prepare_find_product_images',
+    description: 'Tanlangan mahsulot uchun bepul rasm qidirish va "Rasm tasdiqlash" navbatiga qo‘yish (tasdiqlash kartasi bilan).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        productId: { type: Type.STRING, description: 'Mahsulot ID, nomi yoki shtrix-kodi' },
+        customQuery: { type: Type.STRING, description: 'Ixtiyoriy aniqroq qidiruv matni' },
+      },
+      required: ['productId'],
+    },
+  },
+  {
+    name: 'prepare_update_cashback_settings',
+    description: 'Cashback foizlari va qoidalarini tasdiqlash kartasi orqali yangilash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        isEnabled: { type: Type.BOOLEAN },
+        defaultEarnPercent: { type: Type.NUMBER },
+        goldEarnPercent: { type: Type.NUMBER },
+        silverEarnPercent: { type: Type.NUMBER },
+        bronzeEarnPercent: { type: Type.NUMBER },
+        maxRedeemPercentPerOrder: { type: Type.NUMBER },
+        minRedeemPoints: { type: Type.NUMBER },
+        minPurchaseAmountForEarn: { type: Type.NUMBER },
+        expirationDays: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'prepare_update_referral_settings',
+    description: 'Referal dasturi bonuslari va shartlarini tasdiqlash kartasi orqali yangilash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        isActive: { type: Type.BOOLEAN },
+        referrerBonusAmount: { type: Type.NUMBER },
+        referredBonusAmount: { type: Type.NUMBER },
+        minQualifyingOrderAmount: { type: Type.NUMBER },
+      },
+    },
+  },
+  {
+    name: 'prepare_create_backup',
+    description: 'Ma’lumotlar bazasining zaxira nusxasini (backup) yaratish uchun tasdiqlash kartasini tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        type: { type: Type.STRING, description: 'MANUAL | DAILY | WEEKLY' },
+        note: { type: Type.STRING },
+      },
+    },
+  },
+  {
+    name: 'prepare_record_return',
+    description: 'Buyurtma yoki chek bo‘yicha qaytarish (return) hujjatini tasdiqlash kartasi orqali qayd etish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        orderId: { type: Type.STRING, description: 'Buyurtma ID yoki raqami' },
+        receiptNumber: { type: Type.STRING },
+        productId: { type: Type.STRING },
+        quantity: { type: Type.NUMBER },
+        amount: { type: Type.NUMBER, description: 'Qaytarilgan summa (so‘m)' },
+        reason: { type: Type.STRING, description: 'Qaytarish sababi' },
+      },
+      required: ['amount', 'reason'],
+    },
+  },
+  {
+    name: 'get_branches_daily_comparison',
+    description: 'Barcha filiallarning savdosi, buyurtmalar soni, o‘rtacha cheki va kam qolgan tovarlarini taqqoslash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Necha kunlik taqqoslash (default 1)' },
+      },
+    },
+  },
+  {
+    name: 'get_abc_peak_hours_and_dead_stock',
+    description: 'ABC Pareto tahlil, savdoning eng band soatlari va sotilmayotgan «o‘lik zaxira» (muzlagan mablag‘) hisoboti.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Necha kunlik tahlil (default 30)' },
+      },
+    },
+  },
+  {
+    name: 'get_system_incidents_and_printers_status',
+    description: 'Tizim xatoliklari (incidents), POS printerlar ro‘yxati, servislar salomatligi va oxirgi backup holatini tekshirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {},
+    },
+  },
+  {
+    name: 'get_shortcuts_and_quick_templates',
+    description: 'iPhone Apple Shortcuts orqali tezkor ovozli buyruq ulash yo‘riqnomasi va shablonlari.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {},
+    },
+  },
+  {
+    name: 'run_owner_macro',
+    description: 'Bir nechta muhim ko‘rsatkichni bitta javobda chiqaruvchi makro-tekshiruv (MORNING_CHECK = Ertalabki tekshiruv, WEEKLY_CONTROL = Haftalik nazorat).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        macroType: { type: Type.STRING, description: 'MORNING_CHECK | WEEKLY_CONTROL' },
+      },
+      required: ['macroType'],
+    },
+  },
+  {
+    name: 'get_store_settings_summary',
+    description: 'Do‘kon nomi, shiori, telefoni, manzili, ish vaqti va profilaktika rejimini ko‘rish (maxfiy kalitlarsiz).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {},
+    },
+  },
+  {
+    name: 'prepare_send_direct_telegram',
+    description: 'Bitta aniq mijozga (ID, ism, telefon yoki chatId) shaxsiy Telegram xabar yuborish uchun tasdiqlash kartasi tayyorlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        customerId: { type: Type.STRING },
+        customerName: { type: Type.STRING },
+        phone: { type: Type.STRING },
+        chatId: { type: Type.STRING },
+        text: { type: Type.STRING, description: 'Yuboriladigan xabar matni' },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: 'prepare_update_store_settings',
+    description: 'Do‘kon asosiy sozlamalarini (nom, shior, telefon, manzil, ish vaqti, profilaktika rejimi) tasdiqlash kartasi bilan yangilash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        store_name: { type: Type.STRING },
+        slogan: { type: Type.STRING },
+        support_phone: { type: Type.STRING },
+        store_address: { type: Type.STRING },
+        delivery_working_hours: { type: Type.STRING },
+        working_hours: { type: Type.STRING },
+        store_closed_for_maintenance: { type: Type.BOOLEAN },
+      },
+    },
+  },
+  {
+    name: 'get_terminals_and_live_deliveries',
+    description: 'To‘lov terminallari holati, solishtirma hisoboti, faol/kechikayotgan buyurtmalar va onlayn kuryerlarni ko‘rish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'get_staff_directory',
+    description: 'Kuryerlar va POS xodimlar/kassirlar ro‘yxati hamda ularning holatini ko‘rish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'get_cleanup_and_cloud_status',
+    description: 'Bazadagi test ma’lumotlari soni va bulut sinxronizatsiyasi holatini tekshirish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'get_business_rules_and_memory',
+    description: 'AI xotirasidagi doimiy biznes qoidalari va tizim siyosatlarini ko‘rish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'get_waybill_ocr_status',
+    description: 'Qog‘oz nakladnoy (Waybill) OCR holati va oxirgi o‘qilgan nakladnoylar ro‘yxatini ko‘rish.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_print_job',
+    description: 'Test chek, onlayn buyurtma yoki POS savdo chekini tasdiqlash kartasi bilan avto-chop etishga yuborish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        jobType: { type: Type.STRING, description: 'TEST_PRINT | ONLINE_ORDER | POS_SALE' },
+        orderId: { type: Type.STRING },
+        saleId: { type: Type.STRING },
+        printerName: { type: Type.STRING },
+      },
+      required: ['jobType'],
+    },
+  },
+  {
+    name: 'prepare_update_staff_status',
+    description: 'Kuryer (ONLINE/AVAILABLE/OFFLINE/SUSPENDED) yoki POS xodim (ACTIVE/INACTIVE/BLOCKED) holatini tasdiqlash kartasi bilan o‘zgartirish.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        staffType: { type: Type.STRING, description: 'COURIER | POS_EMPLOYEE' },
+        staffId: { type: Type.STRING },
+        name: { type: Type.STRING },
+        phone: { type: Type.STRING },
+        targetStatus: { type: Type.STRING },
+      },
+      required: ['staffType', 'targetStatus'],
+    },
+  },
+  {
+    name: 'prepare_cleanup_test_data',
+    description: 'Avtomatik backup olib, test buyurtmalari/mijozlari/kuryerlarini xavfsiz tozalash uchun tasdiqlash kartasi tayyorlash.',
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: 'prepare_save_business_rule',
+    description: 'AI xotirasiga doimiy biznes qoidasini (masalan, minimal marja yoki chegirma qoidasi) tasdiqlash kartasi bilan saqlash.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'Qoida sarlavhasi' },
+        content: { type: Type.STRING, description: 'Qoida matni' },
+        category: { type: Type.STRING },
+      },
+      required: ['title', 'content'],
     },
   },
 ];

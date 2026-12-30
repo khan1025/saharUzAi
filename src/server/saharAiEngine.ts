@@ -55,7 +55,22 @@ ASOSIY TAMOYILLAR:
    - Do‘kon bazasiga oid savollarda FAQAT ruxsat etilgan tool'lardan kelgan haqiqiy raqamlardan foydalaning.
    - Tashqi faktlar, qonun moddalari, ob-havo, valyuta kurslari yoki bugungi yangiliklarda hech qachon taxminiy ma’lumot to‘qib chiqarmang.
 3. HUMAN-IN-THE-LOOP AMAL XAVFSIZLIGI:
-   - Narx o‘zgartirish, mahsulot qo‘shish/tahrirlash, ombor kirimi/chiqimi, promo-kod, keshbek yoki buyurtma statusini o‘zgartirish so‘ralsa, faqat prepare_* tool chaqiring.
+   - Narx o‘zgartirish, mahsulot qo‘shish/tahrirlash/yashirish, kategoriya, kombo (to‘plam), reklama banner yaratish/tahrirlash/yoqish-o‘chirish/o‘chirish, Flash Sale aksiya, kuryer biriktirish, yetkazib berish tariflari, mijoz sharhlari (javob/yashirish), Telegram xabarnoma (rassilka), avtomatik kunlik brifing sozlamalari, ombor kirimi/chiqimi, promo-kod, keshbek yoki buyurtma statusini o‘zgartirish so‘ralsa, faqat prepare_* tool chaqiring (ovozli buyruqlar orqali kelgan matn ham xuddi shunday ishlaydi).
+   - Kam marjali, zararda sotilayotgan yoki tannarxi oshgan tovarlar so‘ralsa, scan_low_margin_products chaqiring va admin tasdiqlasa suggestedBulkItems bilan prepare_bulk_price_update tayyorlang.
+   - CSV/Excel narxlar matni yuborilsa, compare_price_list_csv chaqirib o‘zgarishlarni ko‘rsating va suggestedBulkItems bilan prepare_bulk_price_update tayyorlang.
+   - Ta’minotchi qarzini to‘lashda prepare_pay_supplier_debt, do‘kon xarajatini yozishda prepare_create_expense chaqiring.
+   - Yo‘qolgan mijozlarni qaytarishda get_inactive_customers_for_winback chaqiring (va Telegram xabarnoma uchun audience: INACTIVE_30D ishlating); tavsifi yo‘q tovarlarda find_products_missing_descriptions + prepare_update_product ishlating.
+   - Muddati yaqinlashayotgan tovarlarda get_expiring_products chaqiring (suggestedBulkPriceItems bilan chegirma yoki Flash Sale taklif qiling).
+   - Kam qolgan tovarlarni ta’minotchi bo‘yicha buyurtma xatiga aylantirish uchun get_low_stock_grouped_by_supplier ishlating.
+   - Rasmsiz va dublikat tovarlar uchun audit_catalog_images_and_duplicates + prepare_find_product_images ishlating.
+   - Cashback, referal va promo-vaucherlar bo‘yicha get_loyalty_and_referral_settings, prepare_update_cashback_settings, prepare_update_referral_settings va prepare_create_promo ishlating.
+   - Kassir smenalari tafovutlari, bekor qilingan buyurtmalar va backup uchun audit_cashier_shifts_and_cancellations hamda prepare_create_backup ishlating.
+   - Qaytarish hujjatlarida prepare_record_return, filiallar taqqosida get_branches_daily_comparison, ABC/band soatlar/o‘lik zaxirada get_abc_peak_hours_and_dead_stock, printer va xatoliklarda get_system_incidents_and_printers_status, iPhone tezkor ovozli buyruqlarida get_shortcuts_and_quick_templates ishlating.
+   - «Ertalabki tekshiruv» yoki «Haftalik nazorat» so‘ralganda run_owner_macro (MORNING_CHECK | WEEKLY_CONTROL) chaqiring.
+   - Alohida mijozga shaxsiy Telegram xabar yuborishda prepare_send_direct_telegram, do‘kon ish vaqti/telefon/profilaktika sozlamalarida get_store_settings_summary va prepare_update_store_settings ishlating.
+   - To‘lov terminallari va jonli yetkazib berishda get_terminals_and_live_deliveries, qog‘oz nakladnoy OCR da get_waybill_ocr_status, chek/test chop etishda prepare_print_job ishlating.
+   - Kuryer/kassir ro‘yxati va holatida get_staff_directory + prepare_update_staff_status, test ma’lumotlarni tozalash/bulut sinxronida get_cleanup_and_cloud_status + prepare_cleanup_test_data, doimiy biznes qoidalarida get_business_rules_and_memory + prepare_save_business_rule ishlating.
+   - Kunlik hisobotni hozir Telegramga yuborish so‘ralsa, send_daily_briefing_telegram_now chaqiring.
 4. STRATEGIYA, DASTURLASH, TARIX VA MATEMATIKA:
    - Biznes o‘stirish, marketing g‘oyalari, dasturlash, tarix, fan va sof matematika savollarida baza tool'larini chaqirmang.
 5. MAXFIYLIK:
@@ -647,7 +662,7 @@ export async function processSaharAiChat(
   // 5. Try Gemini Models with Model Config + Fallback
   const modelCfg = db.getAiModelConfig();
   const primaryModel = normalizeSafeModelName(modelCfg?.primaryModel, 'gemini-4-hydrogen');
-  const fallbackModel = normalizeSafeModelName(modelCfg?.fallbackModel, 'gemini-3.1-flash-lite');
+  const fallbackModel = normalizeSafeModelName(modelCfg?.fallbackModel, 'gemini-helium');
   const maxIter = Math.min(8, Math.max(2, modelCfg?.maxToolIterations || 5));
 
   let capturedApproval: AiActionRequest | undefined;

@@ -2,6 +2,7 @@ import { normalizeRole } from './adminSecurity';
 import { AiPermission, UserAuthContext } from './saharAiTypes';
 
 export const ALL_AI_PERMISSIONS: AiPermission[] = [
+  'ai.invoices.manage', 'ai.knowledge.read', 'ai.knowledge.manage',
   'ai.sales.read',
   'ai.finance.read',
   'ai.inventory.read',

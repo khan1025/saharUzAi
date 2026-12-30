@@ -8,6 +8,7 @@ import {
   TelegramInlineKeyboardMarkup,
   TelegramInlineKeyboardButton,
 } from './types';
+import { vpsOrigin } from './vpsOrigin';
 import { db } from '../services/database';
 
 /**
@@ -46,6 +47,8 @@ export function isSaharUzDnsActive(): boolean {
  * and seamlessly provides active live HTTPS URL while DNS is pending to prevent iOS white-screens.
  */
 export function getEffectiveWebAppUrl(customUrl?: string): string {
+  const pinned = vpsOrigin();
+  if (pinned) return pinned;
   // Helper to determine if a candidate URL is safe to serve to Telegram clients right now
   const isCandidateUrlWorking = (urlStr: string): boolean => {
     if (!urlStr) return false;

@@ -161,7 +161,7 @@ Operator Access (No public SSH)
 | `PORT` / `BIND_HOST` | `8080` / `0.0.0.0` | Cloud Run runtime contract. |
 | `WEB_ORIGIN` | `https://sahar-ai-2-staging.web.app` | Exact CORS allowlist origin. |
 | `LOG_LEVEL` | `info` | Structured JSON logs. |
-| `SQL_HOST` / `SQL_PORT` / `SQL_DB_NAME` / `SQL_USER` / `SQL_SSL` | `/cloudsql/<PROJECT>:<REGION>:<INSTANCE>` / `5432` / `sahar_ai_2` / `sahar_ai_app` / `false` (Unix socket) | `SQL_SSL=true` required if connecting via TCP. |
+| `SQL_HOST` / `SQL_PORT` / `SQL_DB_NAME` / `SQL_USER` / `SQL_SSL` | `/cloudsql/<PROJECT>:<REGION>:<INSTANCE>` / `5432` / `sahar_ai_2_staging` / `sahar_ai_app` / `false` (Unix socket) | `SQL_SSL=true` required if connecting via TCP. |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` / `REDIS_TLS` | `<PRIVATE_IP>` / `6378` / `0` / `true` | TLS mandatory in strict mode. |
 | `FIREBASE_PROJECT_ID` | `sahar-ai-2-staging` | Must NOT equal production Firebase project. |
 | `SUPER_ADMIN_EMAILS` / `SUPER_ADMIN_FIREBASE_UIDS` | Dedicated staging operator allowlist | Never use personal prod-only accounts if avoidable. |

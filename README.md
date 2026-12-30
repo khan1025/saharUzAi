@@ -1,5 +1,7 @@
 # SAHAR.UZ — Complete Project Source Export
 
+[Integratsiya va mahalliy sinovlar](INTEGRATSIYA.md) — Mini App, Telegram, Sahar Admin 9.3.7 va PostgreSQL.
+
 > **Slogan:** "Sahardan arzon narxlar!"  
 > **Telegram Bot:** `@saharUz_bot`  
 > **Archive:** `Sahar-uz-Full-Project.zip`

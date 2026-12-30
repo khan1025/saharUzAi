@@ -304,7 +304,7 @@ class TelegramPollingService {
 
               // Process each update inside an isolated safety wrapper
               try {
-                const processResult = await webhookService.processUpdate(update);
+                const processResult = await webhookService.processUpdate(update, true);
                 if (!processResult.success) {
                   console.warn(`[Telegram Polling] Update #${update.update_id} returned unhandled state`);
                 }

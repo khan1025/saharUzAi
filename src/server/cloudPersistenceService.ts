@@ -133,6 +133,8 @@ export class CloudPersistenceService {
    * and gracefully falling back to Web Client SDK if IAM permissions are still pending.
    */
   public async initPersistence(): Promise<boolean> {
+    // Tests run on isolated data. Do not initialize or write to the configured live Firestore.
+    if (process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test') return false;
     if (this.isConnected()) return true;
     if (this.initPromise) return this.initPromise;
 

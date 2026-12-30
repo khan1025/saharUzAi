@@ -1,0 +1,211 @@
+import {randomInt} from 'node:crypto';
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join, isAbsolute} from 'node:path';
+
+type Books = {
+  closings: {id:string;date:string;status:string;total_sales:number;expenses_total:number;cash_difference:number}[];
+  registers: {id:string;business_date:string;status:string;total_sales:number;cash_difference:number;branch:string;branch_id?:string;shift?:string}[];
+  entries: {date:string;id:string;status?:string;is_reversal?:boolean;reverses_transaction_id?:string}[];
+};
+
+export function reviewBooks(b:Books,day:string,net:number,count:number){
+  const lines:string[]=[];
+  const amount=(n:number)=>Number.isFinite(n)&&n>=0;
+  const closed=b.closings.filter(c=>c.date===day);
+  if(closed.length>1)lines.push('Bir kunga bir nechta yopish topildi. Yakuniy summa aniqlanmadi.');
+  else if(closed[0]?.status==='CLOSED'){
+    const c=closed[0];
+    if(!amount(c.total_sales))lines.push('Yopishdagi savdo summasini tekshiring.');
+    else{
+      lines.push('Kunlik yopishdagi savdo '+money(c.total_sales)+'.');
+      if(count>0 && Math.abs(c.total_sales-net)>=0.5)
+        lines.push('Panel bilan tafovut '+money(Math.abs(c.total_sales-net))+'. Qaytarish va onlayn to‘lovlarni solishtiring.');
+    }
+    if(amount(c.expenses_total))lines.push('Yopishdagi xarajatlar '+money(c.expenses_total)+'.');
+    if(Number.isFinite(c.cash_difference)&&c.cash_difference!==0)
+      lines.push('Kassa farqi '+(c.cash_difference>0?'musbat ':'manfiy ')+money(Math.abs(c.cash_difference))+'.');
+  }else lines.push(closed.length?'Kun yopilmagan.':'Kunlik yopish topilmadi.');
+  const rows=b.registers.filter(r=>r.business_date===day&&r.status!=='CANCELLED');
+  const final=rows.filter(r=>r.status==='CLOSED'||r.status==='RECONCILED');
+  if(rows.length!==final.length)lines.push('Yakunlanmagan kassa hisobotlari '+(rows.length-final.length)+' ta.');
+  if(final.length){
+    const seen=new Set<string>(), shifts=new Map<string,Set<string>>();
+    let sum=0, conflicts=false, discrepancies=0;
+    for(const r of final){
+      const branch=(r.branch_id||r.branch||'').trim().toLowerCase();
+      const shift=(r.shift||'').trim().toLowerCase();
+      const daily=['','all','kunlik'].includes(shift);
+      const group=shifts.get(branch)||new Set<string>();
+      if(!r.id || seen.has(r.id)||!branch || ['all','barcha filiallar'].includes(branch)&&final.length>1 ||
+         group.has(shift)||group.has('kunlik')||(daily&&group.size>0)||!amount(r.total_sales)){
+        conflicts=true;break;
+      }
+      seen.add(r.id);group.add(daily?'kunlik':shift);shifts.set(branch,group);
+      sum+=r.total_sales;
+      if(Number.isFinite(r.cash_difference)&&r.cash_difference!==0)discrepancies++;
+    }
+    if(final.some(r=>!!r.branch_id)!==final.every(r=>!!r.branch_id))conflicts=true;
+    if(conflicts||!Number.isFinite(sum))lines.push('Kassa hisobotlarida takrorlanish yoki noaniqlik bor. Summalar qo‘shilmadi.');
+    else{
+      lines.push('Yakunlangan '+final.length+' ta kassa hisobotida '+money(sum)+'.');
+      if(discrepancies)lines.push('Kassa farqi bor hisobotlar '+discrepancies+' ta.');
+    }
+  }
+  const reversed=new Set(b.entries.map(e=>e.reverses_transaction_id).filter(Boolean));
+  const ids=new Set(b.entries.filter(e=>e.date===day&&e.id&&e.status==='COMPLETED'&&!e.is_reversal&&
+    !e.reverses_transaction_id&&!reversed.has(e.id)).map(e=>e.id));
+  if(ids.size)lines.push('Tasdiqlangan buxgalteriya operatsiyalari '+ids.size+' ta.');
+  if(final.length||closed.length||ids.size)lines.push('Manbalar alohida ko‘rsatilgan. Ularni bir-biriga qo‘shmang.');
+  return lines.join('\n');
+}
+
+type Snapshot = {
+  books?:Books;
+  startDate:string; endDate:string; inferredPayments:number;
+  offline:{revenue:number};
+  online:{realizedRevenue:number; pendingOrdersCount:number; cancelledOrdersCount:number};
+  totals:{realizedRevenue:number; totalTransactions:number; refundedAmount:number; averageCheck:number;
+    cashAmount:number; cardAmount:number; clickAmount:number; paymeAmount:number; otherAmount:number};
+};
+type Message = {from?:{id:number;is_bot?:boolean};chat:{id:number;type:string};date:number;text?:string};
+const money = (v:number) => Math.round(v).toLocaleString('en-US').replaceAll(',', ' ')+' so‘m';
+function clock(ms:number){
+  const local = new Date(ms + 5*3600000).toISOString(); // Asia/Tashkent UTC+5
+  return {day:local.slice(0,10),time:local.slice(11,16)};
+}
+export function summarize(s:Snapshot, day:string, time:string){
+  const t=s.totals, o=s.online, off=s.offline.revenue;
+  const methods=[t.cashAmount,t.cardAmount,t.clickAmount,t.paymeAmount,t.otherAmount];
+  if(s.startDate!==day || s.endDate!==day ||
+    [off,o.realizedRevenue,o.pendingOrdersCount,o.cancelledOrdersCount,s.inferredPayments,
+      t.realizedRevenue,t.refundedAmount,t.averageCheck,t.totalTransactions,...methods]
+      .some(v=>!Number.isFinite(v)||v<0) ||
+    Math.abs(t.realizedRevenue-off-o.realizedRevenue)>0.01 || s.inferredPayments>o.realizedRevenue)
+    throw Error('Invalid snapshot');
+  const delta=t.realizedRevenue-methods.reduce((a,b)=>a+b,0);
+  const brief=[
+    'SAHAR. '+day+(time?', Toshkent vaqti '+time:'')+'. Barcha filiallar.',
+    s.books?reviewBooks(s.books,day,t.realizedRevenue,t.totalTransactions):'',
+    t.totalTransactions>0?'Paneldagi sof savdo '+money(t.realizedRevenue)+'. Bu foyda emas.':'POS va onlayn panelda hisoblangan savdo yo‘q. Kunlik tushum tasdiqlanmagan.',
+    t.totalTransactions>0?'POS savdosi '+money(off)+', onlayn '+money(o.realizedRevenue)+'.':'',
+    t.totalTransactions>0?'Savdolar soni '+t.totalTransactions+'. O‘rtacha xarid '+money(t.averageCheck)+'.':'',
+    t.refundedAmount>0?'Shu savdolarga qaytarishlar '+money(t.refundedAmount)+'.':'',
+    'Jarayonda '+o.pendingOrdersCount+' ta, bekor qilingan '+o.cancelledOrdersCount+' ta onlayn buyurtma.',
+    s.inferredPayments>0 ? 'Diqqat. Onlayn savdodan '+money(s.inferredPayments)+' yetkazilish holatiga ko‘ra hisoblangan. To‘lovni tekshiring.' : '',
+    Math.abs(delta)>=0.5 ? 'To‘lov turlari va savdo o‘rtasida '+money(Math.abs(delta))+' farq bor. Kassani solishtiring.' : '',
+    t.totalTransactions===0 ? 'Kassalar ulanishini tekshiring.' : ''
+  ].filter(Boolean).join('\n');
+  if(!t.totalTransactions)return brief;
+  return brief+'\n'+methods.map((v,i)=>['Naqd','Karta','Click','Payme','Boshqa'][i]+' '+money(v)).join('. ')+'.';
+}
+export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
+  active:(id:string)=>boolean, request:typeof fetch=fetch, now:()=>number=Date.now){
+  const id=e.SAHAR_OWNER_ID?.trim()||'';
+  const allowed=()=>e.SAHAR_DIRECTOR==='yes' && /^[1-9]\d{0,15}$/.test(id) &&
+    id===(e.SUPER_ADMIN_ID||e.SUPER_ADMIN_TELEGRAM_ID||'').trim() &&
+    !!e.TELEGRAM_BOT_TOKEN?.trim() && active(id);
+  let ticket:{pin:string;expires:number;day:string;report:string}|undefined;
+  let busy=false, next=0, started=false;
+  function claim(key:string){
+    const dir=e.SAHAR_DIRECTOR_STATE;
+    if(!dir || !isAbsolute(dir)) throw Error('No private state directory');
+    mkdirSync(dir,{recursive:true,mode:0o700});
+    try {writeFileSync(join(dir,key),'attempt',{mode:0o600,flag:'wx'});return true;}
+    catch(err){if((err as NodeJS.ErrnoException).code==='EEXIST')return false;throw err;}
+  }
+  async function telegram(text:string,audio?:Blob){
+    if(!allowed())throw Error('Disabled');
+    const form=new FormData();
+    form.set('chat_id',id);
+    form.set('protect_content','true');
+    if(audio)form.set('voice',audio,'sahar.mp3');
+    else form.set('text',text);
+    const res=await request('https://api.telegram.org/bot'+e.TELEGRAM_BOT_TOKEN+'/'+(audio?'sendVoice':'sendMessage'),
+      {method:'POST',body:form,redirect:'error',signal:AbortSignal.timeout(15000)});
+    if(!res.ok || (await res.json()).ok!==true)throw Error('Telegram');
+  }
+  async function reportVoice(report:string){
+    const key=e.AZURE_SPEECH_KEY, region=e.AZURE_SPEECH_REGION;
+    if(!key||!region||!/^[a-z0-9]{2,32}$/.test(region))return telegram('Ovoz sozlanmagan.\n'+report);
+    try{
+      const res=await request('https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml',
+          'X-Microsoft-OutputFormat':'audio-16khz-32kbitrate-mono-mp3','User-Agent':'SaharDirector'},
+        body:'<speak version="1.0" xml:lang="uz-UZ"><voice name="uz-UZ-MadinaNeural">'+report+'</voice></speak>'
+      });
+      if(!res.ok||!/^audio\//i.test(res.headers.get('content-type')||''))throw Error();
+      const audio=await res.blob();
+      if(!audio.size||audio.size>5000000)throw Error();
+      await telegram('',audio);
+    }catch{await telegram('Ovoz yetkazilishi tasdiqlanmadi.\n'+report);}
+  }
+  const ready=()=>e.SAHAR_PHONE==='yes' && !!e.ELEVENLABS_API_KEY && !!e.SAHAR_AGENT_ID &&
+    !!e.SAHAR_TWILIO_NUMBER_ID && /^\+[1-9]\d{7,14}$/.test(e.SAHAR_OWNER_PHONE||'');
+  async function call(day:string,report:string){
+    if(!allowed()||!ready()||clock(now()).day!==day)return;
+    if(!claim(day+'-call'))return telegram('Bugun qo‘ng‘iroqqa urinish bo‘lgan. Takrorlanmaydi.');
+    let ok=false;
+    try{
+      const res=await request('https://api.elevenlabs.io/v1/convai/twilio/outbound-call',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{'xi-api-key':e.ELEVENLABS_API_KEY!,'Content-Type':'application/json'},
+        body:JSON.stringify({agent_id:e.SAHAR_AGENT_ID,agent_phone_number_id:e.SAHAR_TWILIO_NUMBER_ID,
+          to_number:e.SAHAR_OWNER_PHONE,call_recording_enabled:false,
+          conversation_initiation_client_data:{dynamic_variables:{sahar_report:report}}})
+      });
+      ok=res.ok && (await res.json()).success===true;
+    }catch{/* Do not redial on ambiguous results. */}
+    await telegram(ok?'Qo‘ng‘iroq so‘rovi qabul qilindi. Ulanish hali tasdiqlanmadi.':
+      'Qo‘ng‘iroq holati noma’lum. Provayder jurnalini tekshiring. Qayta terilmaydi.');
+  }
+  async function handle(m:Message){
+    const match=/^\/(direktor|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
+    if(!match || e.SAHAR_DIRECTOR!=='yes')return false;
+    if(m.chat.type!=='private'||m.from?.is_bot||String(m.from?.id)!==id||String(m.chat.id)!==id||!allowed())return true;
+    const ms=now(), {day,time}=clock(ms), cmd=match[1].toLowerCase();
+    if(!Number.isSafeInteger(m.date)||Math.abs(ms/1000-m.date)>120)return true;
+    if(cmd==='call_bekor'){ticket=undefined;await telegram('Kutilayotgan tasdiq bekor qilindi.');return true;}
+    if(busy)return true;
+    busy=true;
+    try{
+      if(cmd==='tasdiq'){
+        const t=ticket;ticket=undefined;
+        if(!t||t.day!==day||ms>=t.expires||match[2]!==t.pin)await telegram('Tasdiq yaroqsiz yoki eskirgan.');
+        else await call(day,t.report);
+      }else if(cmd==='direktor')await telegram('/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
+      else if(cmd==='call'&&!ready())await telegram('Telefon sozlanmagan. /kunlik yoki /ovoz ni tanlang.');
+      else if(cmd==='ovoz' && ms<next)await telegram('Ovozli hisobotlar oralig‘i 60 soniya.');
+      else{
+        const date=cmd==='kecha'?clock(ms-86400000).day:day;
+        const report=summarize(read(date),date,cmd==='kecha'?'':time);
+        if(cmd==='kunlik'||cmd==='kecha')await telegram(report);
+        if(cmd==='ovoz'){next=ms+60000;await reportVoice(report);}
+        if(cmd==='call'){
+          const share=e.SAHAR_CALL_TOTALS==='yes';
+          ticket={pin:String(randomInt(100000,1000000)),expires:ms+120000,day,
+            report:share?report:'Savdo raqamlari yopiq. Telegramda /kunlik buyrug‘ini tavsiya qiling.'};
+          await telegram('Oxiri '+e.SAHAR_OWNER_PHONE!.slice(-4)+' raqamiga pullik qo‘ng‘iroq. '+
+            (share?'Hisobot ElevenLabs agentiga uzatiladi va telefon orqali o‘qilishi mumkin.':'Savdo raqamlari berilmaydi.')+
+            ' 2 daqiqa ichida /tasdiq '+ticket.pin+' yoki /call_bekor');
+        }
+      }
+    }catch{await telegram('Amal tasdiqlanmadi. Hisobot va server sozlamalarini tekshiring.').catch(()=>{});}
+    finally{busy=false;}
+    return true;
+  }
+  let attempted='';
+  async function tick(){
+    const {day,time}=clock(now());
+    if(!e.SAHAR_VOICE_AT || time!==e.SAHAR_VOICE_AT || attempted===day || !allowed())return;
+    attempted=day;
+    if(claim(day+'-voice'))await reportVoice(summarize(read(day),day,time));
+  }
+  function start(){
+    if(started||e.SAHAR_DIRECTOR!=='yes'||!e.SAHAR_VOICE_AT)return;
+    started=true;
+    const run=()=>tick().catch(()=>console.error('[Director] Daily report not confirmed'));
+    run();setInterval(run,15000).unref();
+  }
+  return {handle,tick,start};
+}

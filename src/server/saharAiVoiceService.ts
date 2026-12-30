@@ -40,7 +40,7 @@ export async function transcribeVoiceMessage(params: {
       ? 'Transkribiroyte eto golosovoe soobshchenie tochno na russkom/uzbekskom yazyke bez dopolnitelnykh kommentariev.'
       : 'Ushbu ovozli xabarni aniq matn (o‘zbekcha yoki ruscha, so‘zma-so‘z) ko‘rinishida yozib bering. Qo‘shimcha izoh qo‘shmang.';
 
-  const candidateModels = ['gemini-3.5-transcribe', 'gemini-3.1-flash-lite'];
+  const candidateModels = ['gemini-3.5-transcribe', 'gemini-helium'];
   let lastError = '';
 
   for (const model of candidateModels) {

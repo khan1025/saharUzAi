@@ -30,6 +30,7 @@ export function isUniversalIntelligenceIntent(intent: ClassifiedMessage['intent'
     'HISTORY_KNOWLEDGE',
     'SCIENCE_AND_GEOGRAPHY',
     'TECHNOLOGY',
+    'PROGRAMMING',
     'EDUCATION',
     'WRITING',
     'TRANSLATION',
@@ -329,32 +330,36 @@ export async function runUniversalIntelligenceEngine(params: {
           role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
           parts: [{ text: m.content }],
         }));
-        const resp = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents,
-          config: {
-            systemInstruction: UNIVERSAL_SYSTEM_INSTRUCTION,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        });
-        const txt = (resp.text || '').trim();
-        if (txt) {
-          return {
-            success: true,
-            reply: redactSensitiveText(txt),
-            toolsUsed: [],
-            provider: 'gemini_flash',
-            model: 'gemini-4-hydrogen',
-            intent,
-            suggestions: classification.suggestedFollowUps,
-            sourceStrategy: {
-              strategyName: 'UNIVERSAL_CONVERSATIONAL_LLM',
-              topic: 'Erkin suhbat',
-              providerName: 'Gemini 4 Hydrogen',
-              isLive: true,
-              retrievedAt: new Date().toISOString(),
-            },
-          };
+        for (const modelName of ['gemini-4-hydrogen', 'gemini-helium']) {
+          try {
+            const resp = await ai.models.generateContent({
+              model: modelName,
+              contents,
+              config: {
+                systemInstruction: UNIVERSAL_SYSTEM_INSTRUCTION,
+                ...(modelName.startsWith('gemini-4') ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+              },
+            });
+            const txt = (resp.text || '').trim();
+            if (txt) {
+              return {
+                success: true,
+                reply: redactSensitiveText(txt),
+                toolsUsed: [],
+                provider: 'gemini_flash',
+                model: modelName,
+                intent,
+                suggestions: classification.suggestedFollowUps,
+                sourceStrategy: {
+                  strategyName: 'UNIVERSAL_CONVERSATIONAL_LLM',
+                  topic: 'Erkin suhbat',
+                  providerName: modelName === 'gemini-4-hydrogen' ? 'Gemini 4 Hydrogen' : 'Gemini Helium',
+                  isLive: true,
+                  retrievedAt: new Date().toISOString(),
+                },
+              };
+            }
+          } catch {}
         }
       } catch {}
     }
@@ -409,49 +414,54 @@ export async function runUniversalIntelligenceEngine(params: {
         intent
       );
 
-      const resp = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction: `${UNIVERSAL_SYSTEM_INSTRUCTION}${ragBlock}${followHint}`,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          ...(useSearchGrounding ? { tools: [{ googleSearch: {} }] } : {}),
-        },
-      });
+      for (const modelName of ['gemini-4-hydrogen', 'gemini-helium']) {
+        try {
+          const resp = await ai.models.generateContent({
+            model: modelName,
+            contents,
+            config: {
+              systemInstruction: `${UNIVERSAL_SYSTEM_INSTRUCTION}${ragBlock}${followHint}`,
+              ...(modelName.startsWith('gemini-4') ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+              ...(useSearchGrounding ? { tools: [{ googleSearch: {} }] } : {}),
+            },
+          });
 
-      const txt = (resp.text || '').trim();
-      const gMeta = resp.candidates?.[0]?.groundingMetadata as any;
-      const chunks: any[] = Array.isArray(gMeta?.groundingChunks) ? gMeta.groundingChunks : [];
-      const sources = chunks
-        .map((c) => c?.web)
-        .filter((w) => w && w.uri)
-        .slice(0, 5)
-        .map((w) => ({ title: String(w.title || w.uri), url: String(w.uri) }));
+          const txt = (resp.text || '').trim();
+          const gMeta = resp.candidates?.[0]?.groundingMetadata as any;
+          const chunks: any[] = Array.isArray(gMeta?.groundingChunks) ? gMeta.groundingChunks : [];
+          const sources = chunks
+            .map((c) => c?.web)
+            .filter((w) => w && w.uri)
+            .slice(0, 5)
+            .map((w) => ({ title: String(w.title || w.uri), url: String(w.uri) }));
 
-      if (txt) {
-        const citedTxt =
-          sources.length > 0
-            ? `${txt}\n\n🔗 **Manbalar:**\n${sources.map((s, i) => `${i + 1}. [${s.title}](${s.url})`).join('\n')}`
-            : txt;
+          if (txt) {
+            const citedTxt =
+              sources.length > 0
+                ? `${txt}\n\n🔗 **Manbalar:**\n${sources.map((s, i) => `${i + 1}. [${s.title}](${s.url})`).join('\n')}`
+                : txt;
+            const modelLabel = modelName === 'gemini-4-hydrogen' ? 'Gemini 4 Hydrogen' : 'Gemini Helium';
 
-        return {
-          success: true,
-          reply: redactSensitiveText(citedTxt),
-          toolsUsed: [],
-          provider: 'gemini_flash',
-          model: 'gemini-4-hydrogen',
-          intent,
-          suggestions: classification.suggestedFollowUps,
-          knowledgeSources: ragContext?.sources.length ? ragContext.sources : undefined,
-          sourceStrategy: {
-            strategyName: strategyLabelMap[intent] || 'UNIVERSAL_REASONING_AND_SEARCH',
-            topic: intent,
-            providerName: sources.length > 0 ? 'Gemini 4 Hydrogen + Google Search Grounding' : 'Gemini 4 Hydrogen',
-            isLive: sources.length > 0,
-            retrievedAt: new Date().toISOString(),
-            sources: sources.length > 0 ? sources : undefined,
-          },
-        };
+            return {
+              success: true,
+              reply: redactSensitiveText(citedTxt),
+              toolsUsed: [],
+              provider: 'gemini_flash',
+              model: modelName,
+              intent,
+              suggestions: classification.suggestedFollowUps,
+              knowledgeSources: ragContext?.sources.length ? ragContext.sources : undefined,
+              sourceStrategy: {
+                strategyName: strategyLabelMap[intent] || 'UNIVERSAL_REASONING_AND_SEARCH',
+                topic: intent,
+                providerName: sources.length > 0 ? `${modelLabel} + Google Search Grounding` : modelLabel,
+                isLive: sources.length > 0,
+                retrievedAt: new Date().toISOString(),
+                sources: sources.length > 0 ? sources : undefined,
+              },
+            };
+          }
+        } catch {}
       }
     } catch {}
   }

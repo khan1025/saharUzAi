@@ -34,6 +34,7 @@ const requiredFiles = [
   'cloudrun.tf',
   'cloudrun_migrate_job.tf',
   'budget.tf',
+  'monitoring.tf',
   'outputs.tf',
 ];
 
@@ -159,6 +160,10 @@ assertCheck('NO hardcoded API keys or PEM private keys', !/(AIza[0-9A-Za-z_-]{20
 assertCheck('NO SAHAR.UZ production project/DB identifiers', !/(sahar-uz\.|sahardana|ai-studio-saharuz)/.test(combined.toLowerCase()));
 assertCheck('NO secret outputs in outputs.tf', !/output\s+"[^"]*(password|secret|key|token)[^"]*"/i.test(fileContents.get('outputs.tf') ?? ''));
 assertCheck('Per-secret IAM bindings in secrets.tf', secretsTf.includes('google_secret_manager_secret_iam_member'));
+const monitoringTf = fileContents.get('monitoring.tf') ?? '';
+assertCheck('Monitoring uptime check configured in monitoring.tf', monitoringTf.includes('google_monitoring_uptime_check_config'));
+assertCheck('Monitoring alert policies configured in monitoring.tf', monitoringTf.includes('google_monitoring_alert_policy'));
+assertCheck('Monitoring alerts opt-in behind enable_monitoring_alerts', variablesTf.includes('variable "enable_monitoring_alerts"') && monitoringTf.includes('var.enable_monitoring_alerts'));
 
 console.log('=== SAHAR AI 2.0 Static Terraform Validation ===');
 console.log(`Files inspected: ${tfFiles.length}`);

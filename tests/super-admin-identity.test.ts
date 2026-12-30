@@ -1,3 +1,4 @@
+import { preserveTelegramHash } from '../src/utils/navigationHistory';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -661,7 +662,9 @@ describe('SAHAR.UZ SUPER_ADMIN Identity, RBAC & Profile Restoration Suite', () =
     // AppContext.tsx refuses anonymous cust-web-* fallback downgrade and preserves tgWebAppData hash across navigation
     assert.ok(appCtxSrc.includes('returnedIsAnonymousGuest'));
     assert.ok(appCtxSrc.includes('meIsAnonymousGuest'));
-    assert.ok(appCtxSrc.includes("window.location.hash.includes('tgWebAppData')"));
+    assert.ok(appCtxSrc.includes('preserveTelegramHash(window.location.hash)'));
+    assert.equal(preserveTelegramHash('#tgWebAppData=a%2Bb'), '#tgWebAppData=a%2Bb');
+    assert.equal(preserveTelegramHash('#unrelated'), '');
 
     // database.ts stops retaining stale super_admin on non-matching accounts when env ID/username is configured
     assert.ok(dbSrc.includes('matchesAuthoritativeSuper'));
@@ -750,7 +753,9 @@ describe('SAHAR.UZ SUPER_ADMIN Identity, RBAC & Profile Restoration Suite', () =
     assert.equal(failSnippet.includes("role: 'customer'"), false);
 
     // AdminEngineScreen.tsx and App.tsx preserve window.location.hash when containing tgWebAppData
-    assert.ok(engineSrc.includes("window.location.hash.includes('tgWebAppData')"));
+    assert.ok(engineSrc.includes("navigate('admin_engine', { module: cleanKey })"));
+    assert.ok(appCtxSrc.includes('preserveTelegramHash(window.location.hash)'));
+    assert.doesNotMatch(engineSrc, /window\.history\.(pushState|replaceState)/);
     assert.ok(appSrc.includes("window.location.hash.includes('tgWebAppData')"));
   });
 });

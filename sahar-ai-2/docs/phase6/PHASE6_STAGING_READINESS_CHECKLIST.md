@@ -10,12 +10,12 @@
 | # | Check | Status | Evidence / Reference |
 |---|---|---|---|
 | `A-01` | Phase 6.0–6.7 implementation complete & isolated in `/sahar-ai-2/` | `DONE` | `PHASE6_FINAL_REMEDIATION_REPORT.md` |
-| `A-02` | All 8 audit findings (`DEF-01`–`DEF-08`) remediated offline | `DONE` | `PHASE6_FINAL_REMEDIATION_REPORT.md` (`160/160` API tests PASS) |
-| `A-03` | Workspace `typecheck` & Vite `build` passing (`0` errors) | `DONE` | `PHASE6_FINAL_REMEDIATION_REPORT.md` (entry `707.47 kB` / `185.48 kB` gzip) |
-| `A-04` | Security isolation scan (`5/5`), secret scan (`0` hits), circular deps (`0` cycles) | `DONE` | `PHASE6_FINAL_REMEDIATION_REPORT.md` |
-| `A-05` | Historical migrations `0000`–`0012` byte-for-byte unchanged; `0013` drafted (`717 B`) | `DONE` | `PHASE6_MIGRATION_ROLLOUT_PLAN.md` (SHA-256 recorded) |
+| `A-02` | All 8 audit findings (`DEF-01`–`DEF-08`) remediated offline | `DONE` | `161/161` API tests PASS (Fast Track baseline) |
+| `A-03` | Workspace `typecheck` & Vite `build` passing (`0` errors) | `DONE` | `PHASE6_FINAL_REMEDIATION_REPORT.md` & Fast Track run (`707.47 kB` / `185.48 kB` gzip) |
+| `A-04` | Security isolation scan, secret scan (`0` hits), static TF check (`71/71`), env validation (`69` keys) | `DONE` | Verified offline via `scripts/staging/*.mjs` |
+| `A-05` | Historical migrations `0000`–`0012` byte-for-byte unchanged; `0013` drafted (`717 B`) | `DONE` | `PHASE6_MIGRATION_ROLLOUT_PLAN.md` (14 files intact, unapplied) |
 | `A-06` | `Dockerfile` copies migrations to `./services/api/dist/src/db/migrations` (`DEF-04`) | `DONE` *(static)* | Verified in `Dockerfile`; container build itself still `PENDING` |
-| `A-07` | Staging architecture, migration plan, test plan, runbook, cost estimate, report created | `DONE` | `docs/phase6/PHASE6_STAGING_*.md` & siblings |
+| `A-07` | Staging architecture, migration plan, test plan, runbook, cost estimate, report & `operator-launch.sh` created | `DONE` | `docs/phase6/PHASE6_STAGING_*.md` & `scripts/staging/operator-launch.sh` |
 
 ---
 
@@ -23,13 +23,13 @@
 
 | # | Check | Status | Reference / Owner |
 |---|---|---|---|
-| `B-01` | Add `ANALYTICS_PSEUDONYM_SECRET` to `infra/terraform/secrets.tf`, `service.staging.yaml`, `.env.staging.example`, and Cloud Run env binding (`D-1`) | `PENDING` | Drift `D-1` (`PHASE6_STAGING_ARCHITECTURE.md`) |
-| `B-02` | Explicitly pin `MCP_EXTERNAL_EXECUTION_ENABLED=false`, `AGENT_SCHEDULER_ENABLED=false`, `WORKFLOW_TRIGGERS_ENABLED=false`, `MARKETPLACE_EXTERNAL_EXECUTION_ENABLED=false` in TF/YAML/env templates (`D-2`) | `PENDING` | Drift `D-2` |
-| `B-03` | Update stale Phase 3 metadata/comments (`health.ts:13`, `versions.tf:47`, `service.staging.yaml:12`, `iam.tf:21`, `docker-compose.yml:41`, `live-health-check.sh`) (`D-3`) | `PENDING` | Drift `D-3` |
-| `B-04` | Confirm Cloud Run Migration Job maps `SQL_USER=<admin_role>` and `SQL_PASSWORD` ← Secret `SQL_ADMIN_PASSWORD` (`D-4`) | `PENDING` | Drift `D-4` |
-| `B-05` | Create private versioned GCS tfstate bucket (`sahar-ai-2-staging-tfstate`) and enable backend in `versions.tf` (`D-5`) | `PENDING` | Drift `D-5` |
-| `B-06` | Decide frontend hosting config (Firebase Hosting) & initial Cloud Monitoring alert policies/uptime checks (`D-6`) | `PENDING` | Drift `D-6` |
-| `B-07` | Create non-destructive Cloud SQL backup restore verification script in `scripts/staging/` (`D-7`) | `PENDING` | Drift `D-7` |
+| `B-01` | Add `ANALYTICS_PSEUDONYM_SECRET` to `infra/terraform/secrets.tf`, `service.staging.yaml`, `.env.staging.example`, and Cloud Run env binding (`D-1`) | `DONE` *(local)* | Verified by `validate-env.mjs` & `validate-terraform-static.mjs` |
+| `B-02` | Explicitly pin `MCP_EXTERNAL_EXECUTION_ENABLED=false`, `AGENT_SCHEDULER_ENABLED=false`, `WORKFLOW_TRIGGERS_ENABLED=false`, `MARKETPLACE_EXTERNAL_EXECUTION_ENABLED=false` in TF/YAML/env templates (`D-2`) | `DONE` *(local)* | Verified by `validate-env.mjs` & `validate-terraform-static.mjs` |
+| `B-03` | Update stale Phase 3 metadata/comments (`health.ts`, `index.ts`, `admin.ts`, `versions.tf`, `iam.tf`, `service.staging.yaml`, `docker-compose.yml`, `live-health-check.sh`) & `sahar_ai_2_staging` doc typos (`D-3`) | `DONE` *(local)* | Completed & verified offline |
+| `B-04` | `resolveMigrationSqlConfig()` maps `SQL_ADMIN_USER`/`SQL_ADMIN_PASSWORD` (fallback `SQL_USER`/`SQL_PASSWORD`) + `cloudrun_migrate_job.tf` (`D-4`) | `DONE` *(local)* | Unit-tested in `phase6_final_remediation.test.ts` |
+| `B-05` | Create private versioned GCS tfstate bucket (`sahar-ai-2-staging-tfstate`) and enable backend in `versions.tf` (`D-5`) | `PENDING` | Requires operator workstation `gcloud` (`operator-launch.sh --step bootstrap`) |
+| `B-06` | Add opt-in Cloud Monitoring uptime check & alert policies (`infra/terraform/monitoring.tf`) + Firebase Hosting deploy step (`D-6`) | `DONE` *(local TF)* | Live apply pending Gate C |
+| `B-07` | Create non-destructive Cloud SQL backup restore verification script in `scripts/staging/` (`D-7`) | `DONE` *(local script)* | `scripts/staging/verify-db-restore.sh` (dry-run default, live drill pending `F-06`) |
 | `B-08` | Obtain explicit written approval for staging cost scenario (`Minimal` vs `Recommended`) & billing account budget | `PENDING` | `PHASE6_STAGING_COST_ESTIMATE.md` |
 
 ---
@@ -67,7 +67,7 @@
 
 | # | Check | Status | Notes |
 |---|---|---|---|
-| `E-01` | Target DB identity verified (`sahar-ai-2-staging-pg16` / `sahar_ai_2`, NOT prod) | `NOT STARTED` | Step 1–2 of `PHASE6_MIGRATION_ROLLOUT_PLAN.md` |
+| `E-01` | Target DB identity verified (`sahar-ai-2-staging-pg16` / `sahar_ai_2_staging`, NOT prod) | `NOT STARTED` | Step 1–2 of `PHASE6_MIGRATION_ROLLOUT_PLAN.md` |
 | `E-02` | Pre-migration on-demand Cloud SQL backup taken & status = `SUCCESSFUL` | `NOT STARTED` | Step 3–4 |
 | `E-03` | Current `schema_migrations` state recorded & local SHA-256 checksums matched | `NOT STARTED` | Step 5–6 |
 | `E-04` | Separate explicit human authorization obtained for migration apply | `NOT STARTED` | Step 7 |

@@ -19313,6 +19313,14 @@ export class DatabaseEngine {
       let totalWeightKg = 0;
       const createdBatches: ProductBatch[] = [];
       const updatedProducts: Product[] = [];
+      // Capture pre-receipt stock only for legacy products with no branch ledger.
+      // Use the same opening branch as auditAndBackfillMultiBranchData.
+      const allocated = new Set(this.getBranchInventory().map(row => row.product_id));
+      const pendingOpening = new Map<string, number>();
+      for (const item of this.db.products) {
+        const qty = Number(item.stock_quantity ?? item.stockQuantity ?? 0);
+        if (!allocated.has(item.id) && Number.isFinite(qty) && qty > 0) pendingOpening.set(item.id, qty);
+      }
       const branchReceiveLines: Array<{
         product_id: string;
         quantity: number;
@@ -19465,6 +19473,14 @@ export class DatabaseEngine {
       }
 
       if (branchReceiveLines.length > 0) {
+        for (const { product_id } of branchReceiveLines) {
+          const opening = pendingOpening.get(product_id);
+          if (opening === undefined) continue;
+          pendingOpening.delete(product_id);
+          this.upsertBranchInventory(this.getDefaultBranchId(), product_id, {
+            quantity: opening, note: 'Kirimdan oldingi boshlang‘ich qoldiq',
+          });
+        }
         this.receiveBranchStock(
           resolvedBranch.branchId,
           branchReceiveLines,
@@ -28151,7 +28167,7 @@ export class DatabaseEngine {
     branchId?: string;
     cashierId?: string;
     role?: string;
-  }): PosDashboardReport {
+  }): PosDashboardReport & { inferredPayments: number } {
     const todayDate = getTashkentDateString();
     const startDate = params?.startDate || params?.date || todayDate;
     const endDate = params?.endDate || params?.date || todayDate;
@@ -28247,6 +28263,7 @@ export class DatabaseEngine {
     let cancelledOrdersCount = 0;
     let unpaidPendingAmount = 0;
     let onlineRefunds = 0;
+    let inferredPayments = 0;
 
     for (const o of ordersInRange) {
       const canon = toCanonicalStatus(o.status);
@@ -28267,6 +28284,8 @@ export class DatabaseEngine {
       if (this.isOnlineOrderRealizedPaid(o)) {
         const realized = Math.max(0, Number(o.total || 0) - refunded);
         onlineRealizedRevenue += realized;
+        const payment = String(o.payment_status || (o as any).paymentStatus || '').toUpperCase();
+        if (!['PAID', 'PARTIALLY_REFUNDED'].includes(payment)) inferredPayments += realized;
         if (realized > 0) onlineRealizedCount++;
         const items = o.items || this.getOrderItemsByOrder(o.id) || [];
         soldItemsCount += items.reduce(
@@ -28297,6 +28316,7 @@ export class DatabaseEngine {
 
     return {
       businessDate: todayDate,
+      inferredPayments,
       startDate,
       endDate,
       branch,

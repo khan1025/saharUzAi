@@ -21,13 +21,14 @@ try {
 }
 import { createServer as createViteServer } from 'vite';
 import { botService } from './src/telegram/botService';
-import { webhookService } from './src/telegram/webhookService';
+import { webhookService, director } from './src/telegram/webhookService';
 import { adminBotService } from './src/telegram/adminBotService';
 import { notificationService } from './src/telegram/notificationService';
 import { validateTelegramInitData } from './src/telegram/initDataValidator';
 import { simulationService } from './src/telegram/simulationService';
 import { pollingService } from './src/telegram/pollingService';
 import { watchdogService } from './src/telegram/watchdogService';
+import { vpsOrigin } from './src/telegram/vpsOrigin';
 import { getEffectiveWebAppUrl, setSaharUzDnsStatus, isSaharUzDnsActive } from './src/telegram/keyboardService';
 import { tunnelService } from './src/server/tunnelService';
 import { superAdminNotificationEngine, getTashkentClock } from './src/server/superAdminNotificationEngine';
@@ -14174,7 +14175,7 @@ Result: FAILED (${err?.message || 'Server error'})
               `💵 <b>Summa:</b> ${totalSum} so‘m\n\n` +
               `<i>Iltimos, ilovani ochib buyurtmani qabul qiling va yetkazishni boshlang!</i>`;
 
-            const webAppUrl = (process.env.WEBAPP_URL || process.env.TELEGRAM_WEBAPP_URL || 'https://sahar.uz').replace(/\/$/, '');
+            const webAppUrl = (vpsOrigin() || process.env.WEBAPP_URL || process.env.TELEGRAM_WEBAPP_URL || 'https://sahar.uz').replace(/\/$/, '');
             superAdminNotificationEngine.dispatchTargetedTelegram({
               category: 'delivery',
               eventKey: 'courier_assigned',
@@ -20166,6 +20167,10 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
     try {
       // Validate secret token if configured in environment
       const secretToken = process.env.TELEGRAM_WEBHOOK_SECRET;
+      if (process.env.SAHAR_DIRECTOR === 'yes' && !secretToken?.trim()) {
+        res.sendStatus(403);
+        return;
+      }
       if (secretToken) {
         const receivedToken = req.headers['x-telegram-bot-api-secret-token'];
         if (receivedToken !== secretToken) {
@@ -20183,7 +20188,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
 
       // Process asynchronously to avoid Telegram webhook timeout
       webhookService
-        .processUpdate(update)
+        .processUpdate(update, true)
         .catch((err) => console.error('[Webhook Async Error]', err));
 
       res.status(200).json({ ok: true });
@@ -20214,7 +20219,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 4. Register or Update Webhook URL with Telegram Bot API
-  app.post('/api/telegram/setup-webhook', async (req: Request, res: Response) => {
+  app.post('/api/telegram/setup-webhook', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const customUrl = req.body.url;
       const baseUrl =
@@ -20243,7 +20248,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 5. Delete Webhook from Telegram
-  app.post('/api/telegram/delete-webhook', async (req: Request, res: Response) => {
+  app.post('/api/telegram/delete-webhook', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const result = await botService.deleteWebhook();
       res.json(result);
@@ -20253,7 +20258,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 6. Polling Management endpoints
-  app.post('/api/telegram/start-polling', async (req: Request, res: Response) => {
+  app.post('/api/telegram/start-polling', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       await botService.deleteWebhook();
       pollingService.start();
@@ -20263,7 +20268,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
     }
   });
 
-  app.post('/api/telegram/stop-polling', (req: Request, res: Response) => {
+  app.post('/api/telegram/stop-polling', requireSuperAdminAuth, (req: Request, res: Response) => {
     pollingService.stop();
     res.json({ ok: true, status: pollingService.getStatus() });
   });
@@ -20303,7 +20308,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   // Dynamic launcher & fallback redirect for Telegram Mini App
   // Seamlessly routes users to the current live tunnel or domain
   app.get(['/app', '/api/app-launch'], (req: Request, res: Response) => {
-    const targetUrl = tunnelService.getActiveTunnelUrl() || getEffectiveWebAppUrl();
+    const targetUrl = vpsOrigin() || tunnelService.getActiveTunnelUrl() || getEffectiveWebAppUrl();
     if (targetUrl && targetUrl.startsWith('https://') && !targetUrl.includes(req.hostname)) {
       return res.redirect(302, targetUrl);
     }
@@ -20311,6 +20316,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   app.post('/api/tunnel/restart', async (req: Request, res: Response) => {
+    if (vpsOrigin()) { res.status(409).json({error:'VPS URL is fixed'}); return; }
     try {
       const url = await tunnelService.restart();
       res.json({ ok: true, activeTunnelUrl: url, webAppUrl: getEffectiveWebAppUrl() });
@@ -20320,7 +20326,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 7. Setup Bot Commands Menu (/start, /orders, /admin, /lang)
-  app.post('/api/telegram/setup-commands', async (req: Request, res: Response) => {
+  app.post('/api/telegram/setup-commands', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const result = await botService.setMyCommands();
       res.json(result);
@@ -20371,6 +20377,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
 
   // 8b. Admin endpoint to set and sync Telegram WebApp URL
   app.post('/api/admin/telegram/set-webapp-url', requireSuperAdminAuth, async (req: Request, res: Response) => {
+    if (vpsOrigin()) { res.status(409).json({error:'VPS URL is fixed'}); return; }
     try {
       const { webAppUrl } = req.body;
       if (!webAppUrl || typeof webAppUrl !== 'string' || !webAppUrl.startsWith('http')) {
@@ -20415,7 +20422,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 9. Trigger Order Status Notification
-  app.post('/api/telegram/notify-status', async (req: Request, res: Response) => {
+  app.post('/api/telegram/notify-status', requireSuperAdminAuth, async (req: Request, res: Response) => {
     const { orderId, status } = req.body;
     if (!orderId || !status) {
       res.status(400).json({ error: 'orderId and status are required' });
@@ -20443,7 +20450,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 11. Interactive Bot Simulator endpoint for in-browser testing
-  app.post('/api/telegram/simulate', async (req: Request, res: Response) => {
+  app.post('/api/telegram/simulate', requireSuperAdminAuth, async (req: Request, res: Response) => {
 
     const { text, callbackData, user } = req.body;
 
@@ -29945,6 +29952,7 @@ export class ErrorOverlay {}
     keepAliveService.start();
     // Launch SAHAR AI Daily Briefing & Task Reminder scheduler (Asia/Tashkent)
     startDailyBriefingScheduler();
+    director.start();
 
     // Configure & launch Centralized Smart Notification Engine (13 Categories, Daily/Weekly Digest, Retry Worker, Bridges)
     superAdminNotificationEngine.configure({
@@ -30054,6 +30062,8 @@ export class ErrorOverlay {}
       });
     };
 
+    const pinnedOrigin = vpsOrigin();
+    if (!pinnedOrigin) {
     const isDnsLive = await verifySaharUzDns();
     if (isDnsLive) {
       console.log('[SAHAR.UZ Domain] ✅ sahar.uz is confirmed RESOLVING in public DNS.');
@@ -30061,6 +30071,7 @@ export class ErrorOverlay {}
       console.log('[SAHAR.UZ Domain] ℹ️ sahar.uz is not yet resolving in public DNS. Providing live fallback so Telegram Mini App loads with 100% UI fidelity on real devices.');
     }
 
+    }
     const isLiveWorkingWebAppUrl = (u?: string | null): boolean => {
       if (!u || !u.startsWith('https://')) return false;
       if (u.includes('sahar.uz')) {
@@ -30079,6 +30090,7 @@ export class ErrorOverlay {}
       }
     }
 
+    if (!pinnedOrigin) {
     // Start tunnel service (provides live fallback when sahar.uz DNS is pending)
     try {
       tunnelService
@@ -30120,6 +30132,7 @@ export class ErrorOverlay {}
       }
     }, 30000);
 
+    }
     // If TELEGRAM_BOT_TOKEN is set, verify bot connection and configure menu
     if (process.env.TELEGRAM_BOT_TOKEN) {
       setTimeout(async () => {
