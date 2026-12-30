@@ -30004,6 +30004,7 @@ export class ErrorOverlay {}
     // Launch SAHAR AI Daily Briefing & Task Reminder scheduler (Asia/Tashkent)
     startDailyBriefingScheduler();
     director.start();
+    webOffers.startReconciliation(id => db.getOrderById(id));
 
     // Configure & launch Centralized Smart Notification Engine (13 Categories, Daily/Weekly Digest, Retry Worker, Bridges)
     superAdminNotificationEngine.configure({

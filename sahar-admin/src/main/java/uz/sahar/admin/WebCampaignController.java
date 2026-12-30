@@ -51,10 +51,41 @@ public class WebCampaignController {
             if(db.update("update owner_campaign set reserved=reserved+? where id=? and budget-reserved>=?",
                     discount,h.id(),discount)!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
         }else if(db.queryForList("""
-            select 1 from web_campaign_hold where order_key=? and campaign_id=? and quantity=? and discount=?
+            select 1 from web_campaign_hold where order_key=? and campaign_id=? and quantity=? and discount=? and released_at is null
             """,h.orderKey(),h.id(),h.quantity(),discount).isEmpty()){
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         return Map.of("id",h.id(),"orderKey",h.orderKey(),"discount",discount,"replay",added==0);
+    }
+
+    @GetMapping("/pending")
+    public List<Map<String,Object>> pending(@RequestParam(required=false) UUID after){
+        return db.queryForList("""
+            select order_key, campaign_id, discount from web_campaign_hold
+            where released_at is null and (cast(? as uuid) is null or order_key>?)
+            order by order_key limit 200
+            """,after,after);
+    }
+
+    record Release(@NotNull UUID orderKey,@NotNull UUID id,@Positive long discount,
+                   @NotNull @Pattern(regexp="CANCELLED|REJECTED") String reason){}
+
+    @PostMapping("/release")
+    @Transactional
+    public Map<String,Object> release(@Valid @RequestBody Release r){
+        // Always lock campaign before hold, just like reserve.
+        if(db.queryForList("select id from owner_campaign where id=? for update",r.id()).isEmpty())
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        int changed=db.update("""
+            update web_campaign_hold set released_at=clock_timestamp(),release_reason=?
+            where order_key=? and campaign_id=? and discount=? and released_at is null
+            """,r.reason(),r.orderKey(),r.id(),r.discount());
+        if(changed==1){
+            if(db.update("update owner_campaign set reserved=reserved-? where id=? and reserved>=?",
+                    r.discount(),r.id(),r.discount())!=1)throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }else if(db.queryForList("""
+            select 1 from web_campaign_hold where order_key=? and campaign_id=? and discount=? and released_at is not null
+            """,r.orderKey(),r.id(),r.discount()).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return Map.of("orderKey",r.orderKey(),"released",changed==1);
     }
 }

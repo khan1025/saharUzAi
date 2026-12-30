@@ -115,6 +115,19 @@ async function check(){
  db.upsertBranchInventory(b.branchId,promo.id,{quantity:8,sale_price:10000,cost_price:7000})
  assert.equal((await post('checkout/campaign',{branch:b.branchId,items})).offer,null)
  console.log('PASS · last 1000 shared across Mini App and POS, one winner, replay, cashier denied, tampered price blocked')
+ const {webCampaign}=await import('../src/server/webCampaign.ts')
+ const worker=()=>webCampaign(process.env,db).reconcile(id=>db.getOrderById(id))
+ assert.equal(await worker(),0)
+ const release={orderKey,id:offer.id,discount:1000,reason:'CANCELLED'}
+ assert.equal((await send('v1/web-campaign/release',cash,release)).status,403)
+ assert.equal((await send('v1/web-campaign/release',admin,{...release,discount:777})).status,409)
+ db.updateOrderStatus(order.id,'Bekor qilindi')
+ const results=await Promise.all([worker(),worker()])
+ assert.equal(results[0]+results[1],1)
+ assert.equal(await worker(),0)
+ assert.equal(Number((await readBudget()).reserved),4000)
+ assert.equal((await post('checkout/campaign',{branch:b.branchId,items})).offer.discount,1000)
+ console.log('PASS · cancelled checkout restores budget once across concurrent workers and restart')
  }finally{server.close()}
 }
 check().then(()=>process.exitCode=0,err=>{console.error(err.stack);process.exitCode=1}).finally(()=>{rmSync(dir,{recursive:true,force:true});process.exit()})

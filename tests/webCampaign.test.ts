@@ -40,3 +40,20 @@ test('offer is validated again after stock reservation',async()=>{
  product.price=12000;
  await assert.rejects(service.reserve('north',cart,offer,true));
 });
+test('budget release skips missing, mismatched, active and unsettled paid orders',async()=>{
+ const {db,env}=setup();
+ const key=randomUUID(),id='ord-'+key;
+ const writes:object[]=[];
+ const service=webCampaign(env,db,async(_,body)=>{
+   if(!body)return [{order_key:key,campaign_id:randomUUID(),discount:1000}];
+   writes.push(body);return {orderKey:key,released:true};
+ });
+ const cancelled={id,status:'CANCELLED',discount_amount:1000,payment_status:'PENDING'};
+ for(const order of [undefined,{...cancelled,id:'different'},{...cancelled,discount_amount:900},
+   {...cancelled,status:'NEW'},{...cancelled,payment_status:'PAID'},{...cancelled,payment_status:'PARTIALLY_REFUNDED'}]){
+   assert.equal(await service.reconcile(()=>order),0);
+ }
+ assert.equal(writes.length,0);
+ assert.equal(await service.reconcile(()=>({...cancelled,payment_status:'REFUNDED'})),1);
+ assert.equal(writes.length,1);
+});

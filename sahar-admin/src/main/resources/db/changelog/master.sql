@@ -157,3 +157,8 @@ CREATE TABLE web_campaign_hold (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX web_campaign_day ON web_campaign_hold(campaign_id);
+
+--changeset sahar:mini-app-release-01
+ALTER TABLE web_campaign_hold ADD COLUMN released_at timestamptz,
+ ADD COLUMN release_reason varchar(16) CHECK(release_reason IN ('CANCELLED','REJECTED'));
+CREATE INDEX web_campaign_pending ON web_campaign_hold(order_key) WHERE released_at IS NULL;

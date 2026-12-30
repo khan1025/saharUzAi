@@ -1,3 +1,4 @@
+import {toCanonicalStatus} from "../types";
 import {javaSession} from '../telegram/adminReports';
 import type {db as database} from '../services/database';
 
@@ -43,5 +44,41 @@ export function webCampaign(env:NodeJS.ProcessEnv,db:Catalog,api=javaSession(env
     if(r.id!==id||r.orderKey!==orderKey||r.discount!==q.discount||r.replay!==false)throw Error('Unconfirmed hold');
     return q.discount;
   }
-  return {quote,reserve};
+  type Lookup=(id:string)=>{id:string;status:string;discount_amount?:number;payment_status?:string}|undefined;
+  let after='',busy=false,started=false;
+  async function reconcile(lookup:Lookup){
+    if(!configured()||busy)return 0;
+    busy=true;
+    let released=0;
+    try{
+      const rows=await api('web-campaign/pending'+(after?'?after='+encodeURIComponent(after):''));
+      if(!Array.isArray(rows))throw Error('Invalid campaign response');
+      for(const row of rows){
+        const id='ord-'+row.order_key;
+        const reason=()=>{
+          const order=lookup(id);
+          if(order?.id!==id||order.discount_amount!==row.discount||
+             !['PENDING','FAILED','REFUNDED'].includes(order.payment_status||''))return;
+          const state=order.status==='REJECTED'?'REJECTED':toCanonicalStatus(order.status);
+          if(state==='CANCELLED'||state==='REJECTED')return state;
+        };
+        const status=reason();
+        if(!status)continue;
+        const result=await api('web-campaign/release',{
+          orderKey:row.order_key,id:row.campaign_id,discount:row.discount,reason:status
+        },()=>configured()&&reason()===status);
+        if(result.orderKey===row.order_key&&result.released===true)released++;
+      }
+      after=rows.length===200?rows.at(-1).order_key:'';
+      return released;
+    }finally{busy=false}
+  }
+  function startReconciliation(lookup:Lookup){
+    if(started||!configured())return;
+    started=true;
+    const run=()=>reconcile(lookup).catch(()=>console.warn('[Campaign] Budget check incomplete, retry scheduled'));
+    run();
+    setInterval(run,60000).unref();
+  }
+  return {quote,reserve,reconcile,startReconciliation};
 }
