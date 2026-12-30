@@ -87,6 +87,14 @@ async function check(){
  assert.equal(offer?.discount,1000)
  const orderKey=randomUUID()
  const body={items,customerName:'Fixture',customerPhone:'+998901234567',branch_id:b.branchId,pickupBranchId:b.branchId,deliveryMethod:'pickup',orderId:'ord-'+orderKey,webCampaign:{...offer,orderKey}}
+ const quote={branchId:b.branchId,deliveryFee:0,subtotal:10000}
+ for(const change of [{deliveryFee:15000},{subtotal:9999},{branchId:'another'}]){
+   const key=randomUUID()
+   await assert.rejects(post('orders',{...body,orderId:'ord-'+key,webCampaign:{...body.webCampaign,orderKey:key},checkoutQuote:{...quote,...change}}),/409/)
+   assert.equal(db.getProductBranchView(b.branchId,promo.id).branch_available,1)
+ }
+ console.log('PASS · stale fee, subtotal and branch rejected before stock reservation')
+ body.checkoutQuote=quote
  const fakeKey=randomUUID()
  const tampered={...body,orderId:'ord-'+fakeKey,webCampaign:{...body.webCampaign,orderKey:fakeKey,discount:9900}}
  await assert.rejects(post('orders',tampered),/409/)

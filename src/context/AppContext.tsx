@@ -213,6 +213,7 @@ interface AppContextType {
     deliveryEndTime?: string;
     comment?: string;
     addressId?: string;
+    checkoutQuote?: { branchId?: string; deliveryFee: number; subtotal: number };
     webCampaign?: Record<string,unknown>;
     promoCode?: string;
     promo_code?: string;
@@ -2669,6 +2670,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       deliveryEndTime,
       comment,
       addressId,
+      checkoutQuote,
       webCampaign,
       promoCode,
       promo_code,
@@ -2730,6 +2732,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       deliveryEndTime?: string;
       comment?: string;
       addressId?: string;
+      checkoutQuote?: { branchId?: string; deliveryFee: number; subtotal: number };
       webCampaign?: Record<string,unknown>;
     promoCode?: string;
       promo_code?: string;
@@ -2818,6 +2821,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         deliveryStartTime,
         deliveryEndTime,
         comment,
+        checkoutQuote,
         webCampaign,
         promoCode: appliedCode,
         promo_code: appliedCode,

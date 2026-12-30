@@ -36,7 +36,7 @@ export const deliveryService = {
     subtotal: number,
     distanceKm?: number
   ): { fee: number; isFree: boolean; zoneName?: string } {
-    if (method === 'pickup' || distanceKm === 0) {
+    if (method === 'pickup') {
       return { fee: 0, isFree: true, zoneName: 'Filialdan olib ketish (Bepul)' };
     }
 
@@ -44,7 +44,8 @@ export const deliveryService = {
       const calc = db.calculateDistanceDeliveryFee(distanceKm, subtotal);
       if (method === 'express_30min') {
         const config = db.getDeliveryConfig();
-        const expressDiff = Math.max(10000, (config.expressDeliveryFee || 25000) - (config.standardDeliveryFee || 10000));
+        const expressDiff = config.expressDeliveryFee > config.standardDeliveryFee
+          ? config.expressDeliveryFee - config.standardDeliveryFee : 10000;
         return {
           fee: calc.isFree ? 0 : calc.fee + expressDiff,
           isFree: calc.isFree,
@@ -132,7 +133,7 @@ export const deliveryService = {
           isPickup: isPickupMethod ? 'true' : 'false',
           subtotal: String(subtotal),
         });
-        const res = await fetch(`/api/geo/route-calculate?${queryParams.toString()}`);
+        const res = await fetch(`/api/geo/route-calculate?${queryParams.toString()}`, { signal: AbortSignal.timeout(9000) });
         if (res.ok) {
           const data = await res.json();
           const distKm = data.route?.distanceKm ?? data.distanceKm;

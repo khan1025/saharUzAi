@@ -5,9 +5,14 @@ import { ProductCard } from '../components/product/ProductCard';
 import { CatalogScreenSkeleton } from '../components/catalog/CatalogScreenSkeleton';
 import { Search, SlidersHorizontal, ArrowUpDown, X } from 'lucide-react';
 import { haptic } from '../utils/haptic';
-import { matchesProductSearch } from '../utils/productNameNormalizer';
+import { searchStore } from '../utils/storeSearch';
 
 type FilterType = 'all' | 'discount' | 'popular' | 'price';
+
+const filters = new WeakMap<object, {
+  category: string | null; subcat: string; type: FilterType; ascending: boolean;
+  query: string; min: string; max: string; stock: boolean;
+}>();
 
 export const CatalogScreen: React.FC = () => {
   const {
@@ -21,23 +26,34 @@ export const CatalogScreen: React.FC = () => {
     t,
   } = useApp();
 
-  const initialCat = screenParams?.categoryId ?? selectedCategoryId ?? null;
+  const saved = filters.get(screenParams);
+  const initialCat = saved ? saved.category : screenParams?.categoryId ?? selectedCategoryId ?? null;
   const [activeCategory, setActiveCategory] = useState<string | null>(initialCat);
-  const [activeSubcat, setActiveSubcat] = useState<string>('all');
-  const [filterType, setFilterType] = useState<FilterType>('all');
-  const [sortAsc, setSortAsc] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeSubcat, setActiveSubcat] = useState(saved?.subcat ?? 'all');
+  const [filterType, setFilterType] = useState<FilterType>(saved?.type ?? 'all');
+  const [sortAsc, setSortAsc] = useState(saved?.ascending ?? true);
+  const [searchQuery, setSearchQuery] = useState(saved?.query ?? '');
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
-  const [minPrice, setMinPrice] = useState<string>('');
-  const [maxPrice, setMaxPrice] = useState<string>('');
-  const [inStockOnly, setInStockOnly] = useState(false);
-
+  const [minPrice, setMinPrice] = useState(saved?.min ?? '');
+  const [maxPrice, setMaxPrice] = useState(saved?.max ?? '');
+  const [inStockOnly, setInStockOnly] = useState(saved?.stock ?? false);
+  const route = React.useRef(screenParams);
   useEffect(() => {
-    if (screenParams?.categoryId !== undefined) {
-      setActiveCategory(screenParams.categoryId || null);
-      setActiveSubcat('all');
+    if (route.current !== screenParams) {
+      route.current = screenParams;
+      setActiveCategory(initialCat);
+      setActiveSubcat(saved?.subcat ?? 'all');
+      setSearchQuery(saved?.query ?? '');
+      setFilterType(saved?.type ?? 'all');
+      setSortAsc(saved?.ascending ?? true);
+      setMinPrice(saved?.min ?? '');
+      setMaxPrice(saved?.max ?? '');
+      setInStockOnly(saved?.stock ?? false);
+      return;
     }
-  }, [screenParams?.categoryId]);
+    filters.set(screenParams, {category:activeCategory, subcat:activeSubcat, type:filterType,
+      ascending:sortAsc, query:searchQuery, min:minPrice, max:maxPrice, stock:inStockOnly});
+  }, [screenParams, activeCategory, activeSubcat, filterType, sortAsc, searchQuery, minPrice, maxPrice, inStockOnly]);
 
   // Unique brands / quick tags for active category
   const subcategoryPills = useMemo(() => {
@@ -60,7 +76,7 @@ export const CatalogScreen: React.FC = () => {
   }, [products, activeCategory]);
 
   // Filter and sort products
-  const filteredProducts = useMemo(() => {
+  const {items:filteredProducts, suggestion} = useMemo(() => {
     let list = products.filter((p) => (p as any).visibility !== 'HIDDEN' && p.status !== 'archived');
 
     if (activeCategory) {
@@ -70,11 +86,6 @@ export const CatalogScreen: React.FC = () => {
     if (activeSubcat !== 'all' && activeSubcat.startsWith('brand:')) {
       const brandTarget = activeSubcat.replace('brand:', '').toLowerCase();
       list = list.filter((p) => (p.brand || '').toLowerCase() === brandTarget);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim();
-      list = list.filter((p) => matchesProductSearch(p, q));
     }
 
     if (inStockOnly) {
@@ -114,7 +125,7 @@ export const CatalogScreen: React.FC = () => {
         break;
     }
 
-    return list;
+    return searchStore(list, searchQuery);
   }, [products, activeCategory, activeSubcat, filterType, sortAsc, searchQuery, inStockOnly, minPrice, maxPrice]);
 
   const activeCategoryObj = categories.find((c) => c.id === activeCategory);
@@ -424,8 +435,16 @@ export const CatalogScreen: React.FC = () => {
           <div className="text-center py-16 space-y-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 shadow-2xs">
             <div className="text-4xl">🧺</div>
             <div className="font-bold text-stone-800 dark:text-stone-200 text-sm">
-              {t('noProductsInCategory')}
+              {searchQuery.trim()
+                ? language === 'uz' ? 'Qidiruv bo‘yicha mahsulot topilmadi' : 'По запросу ничего не найдено'
+                : t('noProductsInCategory')}
             </div>
+            {suggestion && (
+              <button type="button" data-suggestion={suggestion} onClick={() => setSearchQuery(suggestion)}
+                className="store-search-update block mx-auto min-h-11 rounded-2xl px-4 text-sm bg-[#fff2f4] text-[#921d38] motion-safe:transition-transform motion-safe:active:scale-95">
+                {language === 'uz' ? 'Balki' : 'Возможно,'} <strong>«{suggestion}»</strong>?
+              </button>
+            )}
             <button
               type="button"
               onClick={resetAllFilters}

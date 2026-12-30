@@ -31,6 +31,7 @@ export interface CreateOrderPayload {
   deliveryStartTime?: string;
   deliveryEndTime?: string;
   comment?: string;
+  checkoutQuote?: { branchId?: string; deliveryFee: number; subtotal: number };
   webCampaign?: Record<string,unknown>;
   promoCode?: string;
   promo_code?: string;
@@ -616,6 +617,7 @@ export const orderService = {
             orderId: clientGeneratedId,
             id: clientGeneratedId,
             idempotencyKey: clientGeneratedId,
+            checkoutQuote: payload.checkoutQuote,
             webCampaign: payload.webCampaign,
             customerId: payload.customerId,
             telegram_user_id: effectiveTgId,

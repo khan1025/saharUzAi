@@ -319,3 +319,13 @@ input.pos-dark-input:-webkit-autofill:active {
   outline: none !important;
 }
 
+
+/* Short feedback for storefront updates without changing the document layout. */
+@keyframes sahar-store-reveal {
+  from { opacity: .55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .store-price-update { animation: sahar-store-reveal 180ms ease-out; }
+  .store-search-update { animation: sahar-store-reveal 120ms ease-out; }
+}

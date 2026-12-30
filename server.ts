@@ -12846,6 +12846,19 @@ export async function startServer() {
             : config.standardDeliveryFee;
       }
 
+      // A checkout quote is a precondition only. Never use it to price the order.
+      const checkoutQuote = req.body.checkoutQuote;
+      if (checkoutQuote !== undefined && (!checkoutQuote ||
+          checkoutQuote.branchId !== fulfillingHub.id ||
+          checkoutQuote.subtotal !== verifiedSubtotal ||
+          checkoutQuote.deliveryFee !== deliveryFee)) {
+        res.status(409).json({
+          success: false, code: 'CHECKOUT_QUOTE_CHANGED',
+          error: 'Filial yoki narx o‘zgardi. Savatni yangilab, summani qayta tekshiring.',
+        });
+        return;
+      }
+
       const appliedPromo = promoCode || promo_code;
       // Never accept monetary discounts supplied by the browser.
       let appliedDiscount = 0;

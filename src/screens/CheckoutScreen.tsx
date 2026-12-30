@@ -1,3 +1,4 @@
+import { deliveryPrice } from '../utils/checkoutFee';
 import { StoreImage } from '../components/common/StoreImage';
 import React, { useState, useEffect } from 'react';
 import { authService } from '../services/authService';
@@ -95,7 +96,7 @@ export const CheckoutScreen: React.FC = () => {
   const [activeBranches, setActiveBranches] = useState(() => branchService.getActiveBranches());
   const [eligibleOptions, setEligibleOptions] = useState<any[]>([]);
   const [branchAssignmentType, setBranchAssignmentType] = useState<'AUTO' | 'MANUAL'>('AUTO');
-  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(true);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(
     () => branchService.getActiveBranches()[0]?.id || ''
   );
@@ -204,6 +205,7 @@ export const CheckoutScreen: React.FC = () => {
   const isMinOrderMet = subtotal >= minOrderAmount;
   const missingOrderAmount = Math.max(0, minOrderAmount - subtotal);
 
+  const [routing, setRouting] = useState(false);
   // Real-time authoritative road route calculation
   const [liveRoute, setLiveRoute] = useState<{
     distanceKm: number;
@@ -231,11 +233,13 @@ export const CheckoutScreen: React.FC = () => {
   useEffect(() => {
     // Cache invalidation: Clear previous distance and route immediately when location or address changes
     setLiveRoute(null);
+    setRouting(false);
 
     if (isPickup || !selectedAddress?.latitude || !selectedAddress?.longitude) {
       return;
     }
     let isCancelled = false;
+    setRouting(true);
     const fetchRoute = async () => {
       try {
         const res = await deliveryService.calculateRouteAndFee(
@@ -261,6 +265,8 @@ export const CheckoutScreen: React.FC = () => {
         }
       } catch (e) {
         console.warn('[Checkout Live Route Fetch Error]', e);
+      } finally {
+        if (!isCancelled) setRouting(false);
       }
     };
     fetchRoute();
@@ -280,7 +286,7 @@ export const CheckoutScreen: React.FC = () => {
     if (typeof selectedAddress?.route_distance_km === 'number' && selectedAddress.route_distance_km >= 0) {
       return selectedAddress.route_distance_km < 1 ? Number(selectedAddress.route_distance_km.toFixed(2)) : Number(selectedAddress.route_distance_km.toFixed(1));
     }
-    return 1.0;
+    return undefined;
   }, [isPickup, liveRoute, selectedAddress]);
 
   const estimatedTravelMinutes = React.useMemo(() => {
@@ -295,6 +301,7 @@ export const CheckoutScreen: React.FC = () => {
       return selectedAddress.route_duration_minutes;
     }
     // Respect strict distance tiers: <0.10km: 15 min (Do'kon yonida), 0-1km: 20 min (~15-25 min), 1-3km: 30 min (~25-40 min), 3-5km: 45 min (~40-60 min)
+    if (effectiveDistanceKm === undefined) return 30;
     if (effectiveDistanceKm < 0.10) return 15;
     if (effectiveDistanceKm <= 1.0) return 20;
     if (effectiveDistanceKm <= 3.0) return 30;
@@ -302,23 +309,34 @@ export const CheckoutScreen: React.FC = () => {
     return Math.min(75, 50 + Math.round((effectiveDistanceKm - 5) * 2.5));
   }, [isPickup, liveRoute, selectedAddress, effectiveDistanceKm]);
 
+  const tariffDistance = isPickup ? undefined : effectiveDistanceKm;
   const standardFeeCalc = React.useMemo(() => {
-    return deliveryService.calculateDistanceDeliveryFee('standard', subtotal, effectiveDistanceKm);
-  }, [subtotal, effectiveDistanceKm]);
+    return deliveryService.calculateDistanceDeliveryFee('standard', subtotal, tariffDistance);
+  }, [subtotal, tariffDistance]);
 
   const expressFeeCalc = React.useMemo(() => {
-    return deliveryService.calculateDistanceDeliveryFee('express_30min', subtotal, effectiveDistanceKm);
-  }, [subtotal, effectiveDistanceKm]);
+    return deliveryService.calculateDistanceDeliveryFee('express_30min', subtotal, tariffDistance);
+  }, [subtotal, tariffDistance]);
 
-  const currentDeliveryFee = React.useMemo(() => {
-    if (isPickup) return 0;
-    if (selectedEligibility && typeof selectedEligibility.delivery_fee === 'number' && selectedEligibility.eligible) {
-      return selectedEligibility.delivery_fee;
+  const currentDeliveryFee = deliveryPrice(deliveryMethod, standardFeeCalc.fee,
+    expressFeeCalc.fee, selectedEligibility, tariffDistance !== undefined);
+  const checkingFee = isLoadingBranches || routing;
+  const uz = language === 'uz';
+  const methods = [
+    {id: 'standard', title: uz ? 'Standart' : 'Стандартная', icon: Truck, price: standardFeeCalc.fee},
+    {id: 'express_30min', title: uz ? 'Ekspress' : 'Экспресс', icon: Zap, price: expressFeeCalc.fee},
+    {id: 'pickup', title: uz ? 'Olib ketish' : 'Самовывоз', icon: Store, price: 0},
+  ] as const;
+  const lastFee = React.useRef<number | null>(null);
+  const [feeChange, setFeeChange] = useState<{from:number; to:number} | null>(null);
+  useEffect(() => {
+    if (checkingFee) return;
+    const previous = lastFee.current;
+    if (previous !== null && previous !== currentDeliveryFee) {
+      setFeeChange({from: previous, to: currentDeliveryFee});
     }
-    if (deliveryMethod === 'express_30min') return expressFeeCalc.fee;
-    return standardFeeCalc.fee;
-  }, [isPickup, selectedEligibility, deliveryMethod, expressFeeCalc.fee, standardFeeCalc.fee]);
-  const shownStandardFee = deliveryMethod === 'standard' ? currentDeliveryFee : standardFeeCalc.fee;
+    lastFee.current = currentDeliveryFee;
+  }, [checkingFee, currentDeliveryFee]);
 
   const currentZoneName = React.useMemo(() => {
     if (isPickup) return language === 'uz' ? 'Filialdan olib ketish' : 'Самовывоз';
@@ -437,7 +455,7 @@ export const CheckoutScreen: React.FC = () => {
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isLoadingBranches || isSubmitting || isSubmittingRef.current) {
+    if (checkingFee || isSubmitting || isSubmittingRef.current) {
       console.warn('[CHECKOUT] Order submission already in progress, ignoring duplicate submit');
       return;
     }
@@ -606,12 +624,13 @@ export const CheckoutScreen: React.FC = () => {
         deliveryEndTime: isPickup ? undefined : selectedSlot?.endTime,
         comment: comment.trim() || undefined,
         addressId: isPickup ? undefined : selectedAddressId,
+        checkoutQuote: {branchId: chosenBranchId, deliveryFee: currentDeliveryFee, subtotal},
         webCampaign,
         promoCode: appliedPromo?.code,
         discountAmount: promoDiscount,
         distanceKm: effectiveDistanceKm,
         delivery_distance_km: effectiveDistanceKm,
-        delivery_distance_meters: liveRoute?.distanceMeters || Math.round(effectiveDistanceKm * 1000),
+        delivery_distance_meters: liveRoute?.distanceMeters ?? (effectiveDistanceKm === undefined ? undefined : Math.round(effectiveDistanceKm * 1000)),
         delivery_duration_minutes: estimatedTravelMinutes,
         durationMinutes: estimatedTravelMinutes,
         delivery_duration_text: liveRoute?.durationText || `~${estimatedTravelMinutes} daqiqa`,
@@ -1124,14 +1143,13 @@ export const CheckoutScreen: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-stone-500 truncate">
-                            {isDisabled && elig?.reason
-                              ? elig.reason
-                              : `~${elig?.estimated_minutes || estimatedTravelMinutes} daqiqa • ${
-                                  elig?.delivery_fee === 0
-                                    ? 'Bepul'
-                                    : formatMoney(elig?.delivery_fee ?? currentDeliveryFee)
-                                }`}
+                          <div className="text-[11px] text-stone-500">
+                            {isDisabled && elig?.reason ? elig.reason : (
+                              <>~{elig?.estimated_minutes || estimatedTravelMinutes} {uz ? 'daq' : 'мин'} · {
+                                isSelected ? (checkingFee ? '…' : formatMoney(currentDeliveryFee))
+                                  : (elig?.delivery_fee != null ? '≈ ' + formatMoney(elig.delivery_fee) : '—')
+                              }</>
+                            )}
                           </div>
                         </div>
                         <div
@@ -1190,75 +1208,47 @@ export const CheckoutScreen: React.FC = () => {
             <span>{t('deliveryMethodSection')}</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setDeliveryMethod('standard')}
-              className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
-                deliveryMethod === 'standard'
-                  ? 'border-red-600 bg-red-50/50 text-red-950 ring-1 ring-red-600'
-                  : 'border-stone-200 bg-stone-50 text-stone-700'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <Truck className="w-4 h-4 text-red-600" />
-                <span className="text-[10px] font-bold text-emerald-600">
-                  {shownStandardFee === 0 ? t('freeDelivery') : formatMoney(shownStandardFee)}
-                </span>
-              </div>
-              <div className="text-[11px] font-bold mt-1.5 leading-tight">
-                {language === 'uz' ? 'Standart' : 'Стандартная'}
-              </div>
-              <div className="text-[9px] text-stone-400 font-medium">
-                {effectiveDistanceKm < 0.10
-                  ? (language === 'uz' ? '10–15 daq (Do‘kon yonida)' : '10–15 мин (Рядом)')
-                  : `~${estimatedTravelMinutes} daqiqa`}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDeliveryMethod('express_30min')}
-              className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
-                deliveryMethod === 'express_30min'
-                  ? 'border-amber-500 bg-amber-50/50 text-amber-950 ring-1 ring-amber-500'
-                  : 'border-stone-200 bg-stone-50 text-stone-700'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <Zap className="w-4 h-4 text-amber-500" />
-                <span className="text-[10px] font-bold text-amber-600">
-                  {formatMoney(deliveryMethod === 'express_30min' ? currentDeliveryFee : expressFeeCalc.fee)}
-                </span>
-              </div>
-              <div className="text-[11px] font-bold mt-1.5 leading-tight">
-                {language === 'uz' ? 'Super Express' : 'Супер Экспресс'}
-              </div>
-              <div className="text-[9px] text-stone-400">15–20 daqiqa</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDeliveryMethod('pickup')}
-              className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
-                deliveryMethod === 'pickup'
-                  ? 'border-emerald-600 bg-emerald-50/50 text-emerald-950 ring-1 ring-emerald-600'
-                  : 'border-stone-200 bg-stone-50 text-stone-700'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <Store className="w-4 h-4 text-emerald-600" />
-                <span className="text-[10px] font-black text-emerald-600">0 so‘m</span>
-              </div>
-              <div className="text-[11px] font-bold mt-1.5 leading-tight">
-                {language === 'uz' ? 'Olib ketish' : 'Самовывоз'}
-              </div>
-              <div className="text-[9px] text-stone-400">~15–25 daqiqa</div>
-            </button>
+          <div className="space-y-2" role="group" aria-label={t('deliveryMethodSection')}>
+            {methods.map(({id, title, icon: Icon, price}) => {
+              const active = deliveryMethod === id;
+              const amount = active ? currentDeliveryFee : price;
+              const estimated = id !== 'pickup' && (!active || !selectedAddress || !selectedEligibility?.eligible);
+              return (
+                <button type="button" key={id} data-tariff={id} aria-pressed={active}
+                  disabled={isSubmitting || isRedirectingToPayment}
+                  onClick={() => { if (!active) { setFeeChange(null); setDeliveryMethod(id); } }}
+                  className={`w-full flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-colors duration-200 motion-reduce:transition-none motion-safe:active:scale-[0.99] ${
+                    active ? 'bg-[#fff6f6] border-[#a42140] text-[#831a33]' : 'bg-white border-stone-200 text-stone-800'
+                  }`}>
+                  <span className={`grid place-items-center size-9 shrink-0 rounded-xl transition-colors motion-reduce:transition-none ${
+                    active ? 'bg-[#a42140] text-white' : 'bg-stone-100 text-stone-600'
+                  }`}><Icon className="size-4" /></span>
+                  <span className="flex-1 min-w-0 text-xs font-bold [overflow-wrap:anywhere]">{title}</span>
+                  <span className="text-right max-w-[48%] [overflow-wrap:anywhere]">
+                    <span key={String(amount) + String(active)} className="block font-bold text-[13px] tabular-nums store-price-update" data-price={amount}>
+                      {active && checkingFee ? '…' : amount === 0 ? (uz ? 'Bepul' : 'Бесплатно') : formatMoney(amount)}
+                    </span>
+                    <span className="block text-[10px] font-medium text-stone-600">
+                      {estimated ? (uz ? 'Taxminiy' : 'Примерно') : active ? (uz ? 'Tanlandi' : 'Выбрано') : (uz ? 'Filialdan' : 'Из магазина')}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div role="status" aria-live="polite" aria-atomic="true" className="text-xs text-stone-600">
+            {checkingFee ? (uz ? 'Narx tekshirilmoqda…' : 'Проверяем стоимость…') :
+              feeChange && feeChange.to === currentDeliveryFee ? (
+                <div className="rounded-xl bg-[#faf6f3] p-3 store-price-update">
+                  {uz ? 'Yetkazish haqi o‘zgardi' : 'Стоимость доставки изменилась'}
+                  <strong className="block mt-1 tabular-nums">{formatMoney(feeChange.from)} → {formatMoney(feeChange.to)}</strong>
+                </div>
+              ) : null}
+            {!isPickup && !selectedAddress && <p className="mt-1">{uz ? 'Aniq narx uchun manzilni tanlang.' : 'Выберите адрес для уточнения цены.'}</p>}
           </div>
 
           {/* Real road distance & zone transparency info */}
-          {!isPickup && (
+          {!isPickup && effectiveDistanceKm !== undefined && (
             <div className="p-3 bg-stone-50 rounded-xl border border-stone-200/80 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold text-stone-800 text-[11px]">
@@ -1712,19 +1702,19 @@ export const CheckoutScreen: React.FC = () => {
             <div className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
               {t('total')}
             </div>
-            <div className="text-base sm:text-lg font-black font-heading text-stone-900">
-              {formatMoney(currentTotal)}
+            <div key={checkingFee ? 'pending' : currentTotal} className="text-base sm:text-lg font-black font-heading text-stone-900 tabular-nums store-price-update" data-checkout-total={currentTotal}>
+              {checkingFee ? '…' : formatMoney(currentTotal)}
             </div>
           </div>
 
           <button
             id="confirm-checkout-order-btn"
             onClick={handleConfirmOrder}
-            disabled={isLoadingBranches || !isMinOrderMet || isSubmitting || isRedirectingToPayment || cart.length === 0}
-            className="flex-1 h-12 bg-linear-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 active:scale-[0.98] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            disabled={checkingFee || !isMinOrderMet || isSubmitting || isRedirectingToPayment || cart.length === 0}
+            className="flex-1 min-h-12 bg-[#a42140] hover:bg-[#861830] motion-safe:active:scale-[0.98] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-[#a42140]/20 flex items-center justify-center gap-2 transition-all motion-reduce:transition-none disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            {isLoadingBranches ? (
-              <span role="status">{language === 'uz' ? 'Filial tekshirilmoqda…' : 'Проверяем филиал…'}</span>
+            {checkingFee ? (
+              <span role="status">{language === 'uz' ? 'Hisoblanmoqda…' : 'Рассчитываем…'}</span>
             ) : isRedirectingToPayment ? (
               <div className="flex items-center gap-2">
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

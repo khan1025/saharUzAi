@@ -10,7 +10,7 @@ import { FlashSaleHomeWidget } from '../components/home/FlashSaleHomeWidget';
 import { BundleHomeWidget } from '../components/home/BundleHomeWidget';
 import { HomeScreenSkeleton } from '../components/home/HomeScreenSkeleton';
 import { UniversalBarcodeScannerModal } from '../components/common/UniversalBarcodeScannerModal';
-import { matchesProductSearch } from '../utils/productNameNormalizer';
+import { searchStore } from '../utils/storeSearch';
 import { validateBannerTargetUrl } from '../utils/bannerValidation';
 import { telegramService } from '../services/telegramService';
 import {
@@ -75,8 +75,12 @@ const getCategoryVisual = (cat: Category): { icon: string; bg: string } => {
   return { icon: '🛍️', bg: 'from-stone-100 to-stone-200 text-stone-800' };
 };
 
+// Keep search state only while this navigation entry is alive.
+const searches = new WeakMap<object, {query: string; limit: number}>();
+
 export const HomeScreen: React.FC = () => {
   const {
+    screenParams,
     lifecyclePhase,
     categories,
     products,
@@ -89,7 +93,10 @@ export const HomeScreen: React.FC = () => {
   } = useApp();
 
   const { isKeyboardOpen } = useVisualViewport();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setQuery] = useState(searches.get(screenParams)?.query ?? '');
+  const [limit, setLimit] = useState(searches.get(screenParams)?.limit ?? 30);
+  const setSearchQuery = (query: string) => { setQuery(query); setLimit(30); };
+  useEffect(() => { searches.set(screenParams, {query: searchQuery, limit}); }, [screenParams, searchQuery, limit]);
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -170,14 +177,9 @@ export const HomeScreen: React.FC = () => {
   }, [displayBanners, activeBannerIndex]);
 
   // Instant Live Search Filter (Universal Latin & Cyrillic)
-  const [limit,setLimit]=useState(30);
-  useEffect(()=>setLimit(30),[searchQuery]);
   const isSearching = searchQuery.trim().length > 0;
-  const searchResults = useMemo(() => {
-    if (!isSearching) return [];
-    const q = searchQuery.trim();
-    return effectiveProducts.filter((p) => matchesProductSearch(p, q));
-  }, [effectiveProducts, searchQuery, isSearching]);
+  const {items: searchResults, suggestion} = useMemo(() =>
+    searchStore(effectiveProducts, searchQuery), [effectiveProducts, searchQuery]);
 
   // Promotional Banner Auto-rotation
   useEffect(() => {
@@ -353,19 +355,19 @@ export const HomeScreen: React.FC = () => {
 
       <main className="flex-1 px-3.5 pt-3 space-y-5">
         {isSearching ? (
-          <section aria-label="Qidiruv natijalari" className="relative isolate space-y-3 animate-in fade-in duration-200">
+          <section aria-label="Qidiruv natijalari" className="relative isolate space-y-3 store-search-update">
             <div className="flex items-center justify-between pb-1 border-b border-stone-200 dark:border-stone-800">
-              <div className="text-xs font-bold text-stone-600 dark:text-stone-300 tabular-nums">
+              <div className="min-w-0 text-xs font-bold text-stone-600 dark:text-stone-300 tabular-nums" role="status">
                 {language === 'uz' ? (
                   <>
-                    «<span className="text-red-600 font-extrabold">{searchQuery}</span>» bo‘yicha natijalar:
+                    «<span className="text-red-600 font-extrabold [overflow-wrap:anywhere]">{searchQuery}</span>» bo‘yicha natijalar:
                     <strong className="text-stone-900 dark:text-white ml-1.5">
                       {searchResults.length} ta mahsulot
                     </strong>
                   </>
                 ) : (
                   <>
-                    Результаты по «<span className="text-red-600 font-extrabold">{searchQuery}</span>»:
+                    Результаты по «<span className="text-red-600 font-extrabold [overflow-wrap:anywhere]">{searchQuery}</span>»:
                     <strong className="text-stone-900 dark:text-white ml-1.5">
                       {searchResults.length} товаров
                     </strong>
@@ -401,6 +403,12 @@ export const HomeScreen: React.FC = () => {
                 <h4 className="text-sm font-extrabold text-stone-900 dark:text-white">
                   {language === 'uz' ? 'Mahsulot topilmadi' : 'Товары не найдены'}
                 </h4>
+            {suggestion && (
+              <button type="button" data-suggestion={suggestion} onClick={() => setSearchQuery(suggestion)}
+                className="store-search-update block mx-auto min-h-11 rounded-2xl px-4 text-sm bg-[#fff2f4] text-[#921d38] motion-safe:transition-transform motion-safe:active:scale-95">
+                {language === 'uz' ? 'Balki' : 'Возможно,'} <strong>«{suggestion}»</strong>?
+              </button>
+            )}
                 <p className="text-xs text-stone-500 max-w-xs mx-auto">
                   {language === 'uz'
                     ? 'Qidiruv so‘zini to‘g‘ri yozganingizni tekshiring yoki katalogni ko‘ring:'

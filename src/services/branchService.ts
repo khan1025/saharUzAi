@@ -205,6 +205,7 @@ export const branchService = {
   }> {
     try {
       const res = await fetch('/api/branches/eligible', {
+        signal: AbortSignal.timeout(9000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
