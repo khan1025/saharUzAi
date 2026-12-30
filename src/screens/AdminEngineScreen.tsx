@@ -76,65 +76,65 @@ import { haptic } from '../utils/haptic';
 
 // Master Components
 import { MasterAdminView } from '../components/admin/master/MasterAdminView';
-import { AdminProfileView } from '../components/admin/AdminProfileView';
+const AdminProfileView = React.lazy(() => import('../components/admin/AdminProfileView').then(m => ({ default: m.AdminProfileView })));
 import { SuperAdminProfile } from '../components/admin/SuperAdminProfile';
 
 // Dedicated Products Ecosystem Modules
-import { AdminProductImagesPage } from '../components/admin/products/AdminProductImagesPage';
-import { AdminProductMasterPage } from '../components/admin/products/AdminProductMasterPage';
-import { AdminAiProductScannerPage } from '../components/admin/products/AdminAiProductScannerPage';
-import { AdminBarcodeSkuTab } from '../components/admin/products/AdminBarcodeSkuTab';
-import { AdminInventoryAuditPage } from '../components/admin/inventory/AdminInventoryAuditPage';
-import { AdminStockOutPage } from '../components/admin/inventory/AdminStockOutPage';
-import { AdminBatchManagementPage } from '../components/admin/inventory/AdminBatchManagementPage';
-import { AdminExpiryFefoPage } from '../components/admin/inventory/AdminExpiryFefoPage';
-import { AdminQrIdentificationPage } from '../components/admin/customers/AdminQrIdentificationPage';
-import { AdminSuppliersWorkspace } from '../components/admin/suppliers/AdminSuppliersWorkspace';
+const AdminProductImagesPage = React.lazy(() => import('../components/admin/products/AdminProductImagesPage').then(m => ({ default: m.AdminProductImagesPage })));
+const AdminProductMasterPage = React.lazy(() => import('../components/admin/products/AdminProductMasterPage').then(m => ({ default: m.AdminProductMasterPage })));
+const AdminAiProductScannerPage = React.lazy(() => import('../components/admin/products/AdminAiProductScannerPage').then(m => ({ default: m.AdminAiProductScannerPage })));
+const AdminBarcodeSkuTab = React.lazy(() => import('../components/admin/products/AdminBarcodeSkuTab').then(m => ({ default: m.AdminBarcodeSkuTab })));
+const AdminInventoryAuditPage = React.lazy(() => import('../components/admin/inventory/AdminInventoryAuditPage').then(m => ({ default: m.AdminInventoryAuditPage })));
+const AdminStockOutPage = React.lazy(() => import('../components/admin/inventory/AdminStockOutPage').then(m => ({ default: m.AdminStockOutPage })));
+const AdminBatchManagementPage = React.lazy(() => import('../components/admin/inventory/AdminBatchManagementPage').then(m => ({ default: m.AdminBatchManagementPage })));
+const AdminExpiryFefoPage = React.lazy(() => import('../components/admin/inventory/AdminExpiryFefoPage').then(m => ({ default: m.AdminExpiryFefoPage })));
+const AdminQrIdentificationPage = React.lazy(() => import('../components/admin/customers/AdminQrIdentificationPage').then(m => ({ default: m.AdminQrIdentificationPage })));
+const AdminSuppliersWorkspace = React.lazy(() => import('../components/admin/suppliers/AdminSuppliersWorkspace').then(m => ({ default: m.AdminSuppliersWorkspace })));
 
 // Module Components
 import { SuperEngineDashboard } from '../components/admin/super-engine/SuperEngineDashboard';
 import { SuperEngineSalesAnalytics } from '../components/admin/super-engine/SuperEngineSalesAnalytics';
-import { SuperEngineProductAnalytics } from '../components/admin/super-engine/SuperEngineProductAnalytics';
-import { SuperEngineSearchAnalytics } from '../components/admin/super-engine/SuperEngineSearchAnalytics';
+const SuperEngineProductAnalytics = React.lazy(() => import('../components/admin/super-engine/SuperEngineProductAnalytics').then(m => ({ default: m.SuperEngineProductAnalytics })));
+const SuperEngineSearchAnalytics = React.lazy(() => import('../components/admin/super-engine/SuperEngineSearchAnalytics').then(m => ({ default: m.SuperEngineSearchAnalytics })));
 import { SuperEngineCartAndViews } from '../components/admin/super-engine/SuperEngineCartAndViews';
 import { SuperEngineInventoryControl } from '../components/admin/super-engine/SuperEngineInventoryControl';
-import { SuperEngineCustomerAnalytics } from '../components/admin/super-engine/SuperEngineCustomerAnalytics';
+const SuperEngineCustomerAnalytics = React.lazy(() => import('../components/admin/super-engine/SuperEngineCustomerAnalytics').then(m => ({ default: m.SuperEngineCustomerAnalytics })));
 import { SuperEngineVisitorTraffic } from '../components/admin/super-engine/SuperEngineVisitorTraffic';
-import { SuperEnginePeakHours } from '../components/admin/super-engine/SuperEnginePeakHours';
+const SuperEnginePeakHours = React.lazy(() => import('../components/admin/super-engine/SuperEnginePeakHours').then(m => ({ default: m.SuperEnginePeakHours })));
 import { SuperEngineOrderDelivery } from '../components/admin/super-engine/SuperEngineOrderDelivery';
 import { SuperEnginePromosAndBonuses } from '../components/admin/super-engine/SuperEnginePromosAndBonuses';
 import { SuperEngineAlertsAndAnomalies } from '../components/admin/super-engine/SuperEngineAlertsAndAnomalies';
-import { SuperEngineReportCenter } from '../components/admin/super-engine/SuperEngineReportCenter';
-import { SuperEngineSystemStatus } from '../components/admin/super-engine/SuperEngineSystemStatus';
+const SuperEngineReportCenter = React.lazy(() => import('../components/admin/super-engine/SuperEngineReportCenter').then(m => ({ default: m.SuperEngineReportCenter })));
+const SuperEngineSystemStatus = React.lazy(() => import('../components/admin/super-engine/SuperEngineSystemStatus').then(m => ({ default: m.SuperEngineSystemStatus })));
 
-import { AdminProductsTab } from '../components/admin/AdminProductsTab';
-import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
-import { AdminCategoriesTab } from '../components/admin/AdminCategoriesTab';
-import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
-import { AdminCouriersTab } from '../components/admin/AdminCouriersTab';
-import { AdminDeliverySettingsTab } from '../components/admin/AdminDeliverySettingsTab';
-import { AdminPricingTab } from '../components/admin/AdminPricingTab';
-import { AdminPaymentsTab } from '../components/admin/AdminPaymentsTab';
-import { AdminBonusTab } from '../components/admin/AdminBonusTab';
-import { AdminPromoVouchersTab } from '../components/admin/AdminPromoVouchersTab';
+const AdminProductsTab = React.lazy(() => import('../components/admin/AdminProductsTab').then(m => ({ default: m.AdminProductsTab })));
+const AdminOrdersTab = React.lazy(() => import('../components/admin/AdminOrdersTab').then(m => ({ default: m.AdminOrdersTab })));
+const AdminCategoriesTab = React.lazy(() => import('../components/admin/AdminCategoriesTab').then(m => ({ default: m.AdminCategoriesTab })));
+const AdminCustomersTab = React.lazy(() => import('../components/admin/AdminCustomersTab').then(m => ({ default: m.AdminCustomersTab })));
+const AdminCouriersTab = React.lazy(() => import('../components/admin/AdminCouriersTab').then(m => ({ default: m.AdminCouriersTab })));
+const AdminDeliverySettingsTab = React.lazy(() => import('../components/admin/AdminDeliverySettingsTab').then(m => ({ default: m.AdminDeliverySettingsTab })));
+const AdminPricingTab = React.lazy(() => import('../components/admin/AdminPricingTab').then(m => ({ default: m.AdminPricingTab })));
+const AdminPaymentsTab = React.lazy(() => import('../components/admin/AdminPaymentsTab').then(m => ({ default: m.AdminPaymentsTab })));
+const AdminBonusTab = React.lazy(() => import('../components/admin/AdminBonusTab').then(m => ({ default: m.AdminBonusTab })));
+const AdminPromoVouchersTab = React.lazy(() => import('../components/admin/AdminPromoVouchersTab').then(m => ({ default: m.AdminPromoVouchersTab })));
 import { AdminPromotionsTab } from '../components/admin/AdminPromotionsTab';
-import { AdminBannersTab } from '../components/admin/AdminBannersTab';
-import { AdminBundlesTab } from '../components/admin/AdminBundlesTab';
-import { AdminReviewsTab } from '../components/admin/AdminReviewsTab';
-import { AdminRolesTab } from '../components/admin/AdminRolesTab';
-import { AdminSecurityTab } from '../components/admin/AdminSecurityTab';
-import { AdminSystemSettingsTab } from '../components/admin/AdminSystemSettingsTab';
-import { AdminTeamTab } from '../components/admin/AdminTeamTab';
-import { AdminNotificationsTab } from '../components/admin/AdminNotificationsTab';
-import { AdminAuditLogsTab } from '../components/admin/AdminAuditLogsTab';
-import { AdminLanguagesTab } from '../components/admin/AdminLanguagesTab';
-import { AdminLocationsTab } from '../components/admin/AdminLocationsTab';
-import { AdminOperatorsTab } from '../components/admin/AdminOperatorsTab';
-import { AdminCashbackPosView } from '../components/admin/AdminCashbackPosView';
-import { AdminPosEmployeesTab } from '../components/admin/AdminPosEmployeesTab';
+const AdminBannersTab = React.lazy(() => import('../components/admin/AdminBannersTab').then(m => ({ default: m.AdminBannersTab })));
+const AdminBundlesTab = React.lazy(() => import('../components/admin/AdminBundlesTab').then(m => ({ default: m.AdminBundlesTab })));
+const AdminReviewsTab = React.lazy(() => import('../components/admin/AdminReviewsTab').then(m => ({ default: m.AdminReviewsTab })));
+const AdminRolesTab = React.lazy(() => import('../components/admin/AdminRolesTab').then(m => ({ default: m.AdminRolesTab })));
+const AdminSecurityTab = React.lazy(() => import('../components/admin/AdminSecurityTab').then(m => ({ default: m.AdminSecurityTab })));
+const AdminSystemSettingsTab = React.lazy(() => import('../components/admin/AdminSystemSettingsTab').then(m => ({ default: m.AdminSystemSettingsTab })));
+const AdminTeamTab = React.lazy(() => import('../components/admin/AdminTeamTab').then(m => ({ default: m.AdminTeamTab })));
+const AdminNotificationsTab = React.lazy(() => import('../components/admin/AdminNotificationsTab').then(m => ({ default: m.AdminNotificationsTab })));
+const AdminAuditLogsTab = React.lazy(() => import('../components/admin/AdminAuditLogsTab').then(m => ({ default: m.AdminAuditLogsTab })));
+const AdminLanguagesTab = React.lazy(() => import('../components/admin/AdminLanguagesTab').then(m => ({ default: m.AdminLanguagesTab })));
+const AdminLocationsTab = React.lazy(() => import('../components/admin/AdminLocationsTab').then(m => ({ default: m.AdminLocationsTab })));
+const AdminOperatorsTab = React.lazy(() => import('../components/admin/AdminOperatorsTab').then(m => ({ default: m.AdminOperatorsTab })));
+const AdminCashbackPosView = React.lazy(() => import('../components/admin/AdminCashbackPosView').then(m => ({ default: m.AdminCashbackPosView })));
+const AdminPosEmployeesTab = React.lazy(() => import('../components/admin/AdminPosEmployeesTab').then(m => ({ default: m.AdminPosEmployeesTab })));
 import { CashierManagementView } from '../components/admin/pos/CashierManagementView';
 import { BusinessAnalyticsDashboard } from '../components/admin/BusinessAnalyticsDashboard';
-import { AdminFinanceDashboard } from '../components/admin/finance/AdminFinanceDashboard';
+const AdminFinanceDashboard = React.lazy(() => import('../components/admin/finance/AdminFinanceDashboard').then(m => ({ default: m.AdminFinanceDashboard })));
 import { DailyExpensesWorkspace } from '../components/admin/expenses/DailyExpensesWorkspace';
 import { DailyCashWorkspace } from '../components/admin/daily-cash/DailyCashWorkspace';
 import { BusinessGrowthWorkspace } from '../components/admin/growth/BusinessGrowthWorkspace';
@@ -145,7 +145,7 @@ import { ReceiptsManagementWorkspace } from '../components/admin/receipts/Receip
 import { CashHistoryWorkspace } from '../components/admin/cash/CashHistoryWorkspace';
 import { ReturnsManagementWorkspace } from '../components/admin/returns/ReturnsManagementWorkspace';
 import { CashbackLoyaltyWorkspace } from '../components/admin/cashback/CashbackLoyaltyWorkspace';
-import { AdminAiChat } from '../components/admin/AdminAiChat';
+const AdminAiChat = React.lazy(() => import('../components/admin/AdminAiChat').then(m => ({ default: m.AdminAiChat })));
 import { UniversalPosScreen } from './UniversalPosScreen';
 import { HqControlCenterOverview } from '../components/admin/hq/HqControlCenterOverview';
 import { HqBranchComparisonView } from '../components/admin/hq/HqBranchComparisonView';
@@ -2513,7 +2513,9 @@ export const AdminEngineScreen: React.FC<AdminEngineScreenProps> = ({
 
           {/* Module Content Viewport */}
           <div className="flex-1 min-w-0 w-full p-2 sm:p-4 lg:p-6">
-            {renderModuleContent()}
+            <React.Suspense fallback={<div role="status" className="p-6 text-center text-sm text-stone-500 motion-safe:animate-pulse">Yuklanmoqda…</div>}>
+              {renderModuleContent()}
+            </React.Suspense>
           </div>
         </main>
       </div>

@@ -14,6 +14,10 @@ export function issues(e){
   if(new Set([e.JWT_SECRET,e.CUSTOMER_SESSION_SECRET,e.POSTGRES_PASSWORD,e.JAVA_PASSWORD]).size!==4)errors.push('duplicate secrets');
   for(const key of ['SAHAR_PLAN_AT','SAHAR_VOICE_AT'])if(e[key]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(e[key]))errors.push(key);
   if(e.SAHAR_VOICE_AT&&(!e.AZURE_SPEECH_KEY||!e.AZURE_SPEECH_REGION))errors.push('Azure Speech');
+  if(e.SAHAR_GEMINI==='yes'&&(!e.GEMINI_API_KEY||!/^[a-zA-Z0-9._-]{1,100}$/.test(e.SAHAR_GEMINI_MODEL||'')))errors.push('Gemini');
+  if(e.SAHAR_PHONE==='yes'&&(!e.ELEVENLABS_API_KEY||!e.SAHAR_AGENT_ID||!e.SAHAR_TWILIO_NUMBER_ID||!/^\+[1-9]\d{7,14}$/.test(e.SAHAR_OWNER_PHONE||'')))errors.push('Phone');
+  const budget=Number(e.SAHAR_CAMPAIGN_BUDGET);
+  if(e.SAHAR_CAMPAIGNS==='yes'&&(!Number.isSafeInteger(budget)||budget<=0||budget>1e12))errors.push('SAHAR_CAMPAIGN_BUDGET');
   if(e.SAHAR_TEST_APP_ONLY==='1')errors.push('SAHAR_TEST_APP_ONLY');
   return [...new Set(errors)];
 }

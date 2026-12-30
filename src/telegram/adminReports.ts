@@ -1,7 +1,8 @@
+import {campaignCommands,promotions} from './promotions';
 import {branchPages} from '../../sahar-admin/automation/branches.mjs';
 import {operationsPages} from '../../sahar-admin/automation/operations.mjs';
 
-// Read only the two local snapshots. Telegram input never determines the host.
+// Only internal routes can use the Java session.
 export function adminReports(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) {
   let token='', retryAfter=0;
   async function login(){
@@ -18,26 +19,33 @@ export function adminReports(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) 
     token=auth.access_token;
     retryAfter=0;
   }
-  return async (cmd:string,day:string):Promise<string[]>=>{
-    if(!['filial','jamoa','smena','qoldiq'].includes(cmd)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Report');
-    if(env.SAHAR_JAVA_REPORTS!=='yes'||!env.SAHAR_JAVA_LOGIN||!env.SAHAR_JAVA_PASSWORD)
-      return ['Java hisobotlari ulanmagan. Bugungi savdoni /kunlik orqali ko‘ring.'];
-    const path=cmd==='filial'?'site-sales/'+day:'site-operations?full=true';
+  async function api(path:string,body?:object,allowed?:()=>boolean){
     for(let attempt=0;attempt<2;attempt++){
       if(!token)await login();
+      if(body&&!allowed?.())throw Error('Access revoked');
       const res=await request('http://127.0.0.1:8080/api/v1/'+path,{
-        headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(8000)
+        method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
+        headers:{authorization:'Bearer '+token,'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)
       });
       if(res.status===401){token='';continue;}
       if(!res.ok)throw Error('Read failed');
-      const data=await res.json();
-      if(cmd!=='filial')return operationsPages(data,'/'+cmd,day);
-      const pages=branchPages(data,day);
-      if(data.revision && Date.now()-Date.parse(data.checkedAt)>900000)
-        pages[0]='Eskirgan nusxa. Sinxronlashni tekshiring.\n'+pages[0];
-      return pages;
+      return res.json();
     }
     retryAfter=Date.now()+60000;
     throw Error('Session expired');
+  }
+  const marketing=promotions(env,api);
+  return async (cmd:string,day:string,arg?:string,allowed?:()=>boolean):Promise<string[]>=>{
+    if(![...campaignCommands,'filial','jamoa','smena','qoldiq'].includes(cmd)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Report');
+    if(env.SAHAR_JAVA_REPORTS!=='yes'||!env.SAHAR_JAVA_LOGIN||!env.SAHAR_JAVA_PASSWORD)
+      return ['Java hisobotlari ulanmagan. Bugungi savdoni /kunlik orqali ko‘ring.'];
+    if(campaignCommands.includes(cmd))return marketing(cmd,day,arg,allowed);
+    const path=cmd==='filial'?'site-sales/'+day:'site-operations?full=true';
+    const data=await api(path);
+    if(cmd!=='filial')return operationsPages(data,'/'+cmd,day);
+    const pages=branchPages(data,day);
+    if(data.revision && Date.now()-Date.parse(data.checkedAt)>900000)
+      pages[0]='Eskirgan nusxa. Sinxronlashni tekshiring.\n'+pages[0];
+    return pages;
   };
 }

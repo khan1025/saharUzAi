@@ -166,3 +166,25 @@ test('private Gemini request is opt-in and never blocks local commands',async()=
  done();await flush();assert.match(messages.at(-1),/Advice/);assert.doesNotMatch(messages.at(-1),/hidden/);
  await send('/maslahat');await flush();assert.match(requests[1],/40 000/);
 });
+test('chat keeps three pairs only, excludes strangers and expires',async()=>{
+ let now=Date.parse(day+'T16:00:00Z');
+ const requests=[];
+ const env={SAHAR_DIRECTOR:'yes',SAHAR_OWNER_ID:'22',SUPER_ADMIN_ID:'22',TELEGRAM_BOT_TOKEN:'test',SAHAR_GEMINI:'yes',GEMINI_API_KEY:'test',SAHAR_GEMINI_MODEL:'fixture'};
+ const d=createDirector(env,data,()=>true,async(url,o)=>{
+   if(!url.includes('googleapis.com'))return Response.json({ok:true});
+   requests.push(JSON.parse(o.body).contents);
+   return Response.json({candidates:[{content:{parts:[{text:'reply'}]}}]});
+ },()=>now);
+ async function send(text,id=22){
+   const result=await d.handle({text,from:{id},chat:{id,type:'private'},date:now/1000});
+   await new Promise(resolve=>setImmediate(resolve));return result;
+ }
+ assert.equal(await send('private'),false);
+ await send('/suhbat');await send('other',33);await send('/kunlik');
+ for(let i=0;i<5;i++)await send('question'+i);
+ assert.deepEqual(requests.map(x=>x.length),[1,3,5,7,7]);
+ assert.equal(requests.at(-1)[0].parts[0].text,'question1');
+ await send('/tozalash');await send('again');assert.equal(requests.at(-1).length,1);
+ now+=900000;assert.equal(await send('late'),false);
+ await send('/suhbat');await send('/yopish');assert.equal(await send('closed'),false);
+});

@@ -20203,7 +20203,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 2. Real Telegram Bot Connection Test (getMe)
-  app.get('/api/telegram/bot-info', async (req: Request, res: Response) => {
+  app.get('/api/telegram/bot-info', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const result = await botService.getMe();
       res.json(result);
@@ -20213,7 +20213,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 3. Webhook Registration Status (getWebhookInfo)
-  app.get('/api/telegram/webhook-info', async (req: Request, res: Response) => {
+  app.get('/api/telegram/webhook-info', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const result = await botService.getWebhookInfo();
       res.json(result);
@@ -20277,11 +20277,11 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
     res.json({ ok: true, status: pollingService.getStatus() });
   });
 
-  app.get('/api/telegram/polling-status', (req: Request, res: Response) => {
+  app.get('/api/telegram/polling-status', requireSuperAdminAuth, (req: Request, res: Response) => {
     res.json(pollingService.getStatus());
   });
 
-  app.get('/api/telegram/health', async (req: Request, res: Response) => {
+  app.get('/api/telegram/health', requireSuperAdminAuth, async (req: Request, res: Response) => {
     try {
       const report = await watchdogService.getFullReport();
       res.json(report);
@@ -25821,7 +25821,7 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   });
 
   // 7. Inbound Receipts: History List (Branch-scoped when authenticated)
-  app.get(['/api/admin/quick-access/inbound-receipts', '/api/inbound-receipts'], (req: Request, res: Response) => {
+  app.get(['/api/admin/quick-access/inbound-receipts', '/api/inbound-receipts'], requireAdminAuth, (req: Request, res: Response) => {
     try {
       const auth = authenticateStaffRequest(req);
       if (req.path.startsWith('/api/admin/') && (!auth.valid || !auth.user)) {

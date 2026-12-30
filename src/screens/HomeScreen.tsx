@@ -169,6 +169,8 @@ export const HomeScreen: React.FC = () => {
   }, [displayBanners, activeBannerIndex]);
 
   // Instant Live Search Filter (Universal Latin & Cyrillic)
+  const [limit,setLimit]=useState(30);
+  useEffect(()=>setLimit(30),[searchQuery]);
   const isSearching = searchQuery.trim().length > 0;
   const searchResults = useMemo(() => {
     if (!isSearching) return [];
@@ -380,9 +382,15 @@ export const HomeScreen: React.FC = () => {
 
             {searchResults.length > 0 ? (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-2.5 pt-1">
-                {searchResults.map((product) => (
+                {searchResults.slice(0,limit).map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
+                {limit < searchResults.length && (
+                  <button type="button" className="col-span-full my-2 min-h-12 rounded-2xl bg-red-50 text-red-800 font-semibold dark:bg-stone-800 dark:text-white motion-safe:transition-transform active:scale-[.98]"
+                    onClick={()=>setLimit(n=>n+30)}>
+                    {language==='uz'?'Ko‘proq ko‘rsatish':'Показать ещё'} · {searchResults.length-limit}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="p-8 text-center bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xs space-y-3">
@@ -558,7 +566,7 @@ export const HomeScreen: React.FC = () => {
                       >
                         {cat.image ? (
                           <img
-                            src={cat.image}
+                            src={cat.image} loading="lazy" decoding="async"
                             alt={language === 'uz' ? cat.nameUz : cat.nameRu}
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"

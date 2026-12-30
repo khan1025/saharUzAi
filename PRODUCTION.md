@@ -37,3 +37,11 @@ Keyingi yangilanishda avval sync ni to‘xtating va so‘ng uni yangi RELEASE bi
 ## Muammo bo‘lsa
 
 Yangi savdolarni to‘xtating. Joriy ma’lumotlarni saqlang. Avvalgi tasdiqlangan Git versiyasi va unga mos sozlamalarni tiklang. Sxema mos bo‘lmasa eski kodni yangi bazaga ulamang. Zaxiradan avval alohida bazaga tiklang va farqlarni solishtiring. Docker jildlarini o‘chirmang. Yangilash vaqtida qisqa uzilish bo‘lishi mumkin.
+
+## Firestore va PostgreSQL cheklarining solishtiruvi
+
+Xostda Node 24, npm kutubxonalari va psql kerak. Faqat o‘qish huquqli PostgreSQL ulanishi uchun PGHOST, PGPORT, PGDATABASE va PGUSER ni hamda mahalliy .pgpass ni tayyorlang. Faqat o‘qish huquqli Google hisobining Application Default Credentials sozlamasidan foydalaning. SAHAR_COMPARE_PROJECT qiymati firebase-applet-config.json ichidagi projectId bilan teng bo‘lsin.
+
+`node scripts/reconcile-pos.mjs 2026-12-30` tanlangan Toshkent kunidagi offline_sales hujjatlarini site_sales_day jadvalidagi OFFLINE yozuvlar bilan ID, filial, sof savdo, qaytarish va chek hisobga olinganligi bo‘yicha solishtiradi. Faqat sonlar chiqariladi. Sana tanlash uchun 50 001 tagacha hujjat o‘qilishi mumkin va Firestore xarajati yuzaga kelishi mumkin. Yozuvlar bo‘sh, to‘liq emas yoki farqli bo‘lsa tekshiruv muvaffaqiyatsiz tugaydi. Onlayn buyurtmalar, ombor va smenalarni alohida tekshiring. Ishchi bazalarni sinov nusxalari bilan almashtirmang.
+
+Aksiya, suhbat va telefon imkoniyatlari odatda o‘chiq. Qo‘ng‘iroq uchun deploy/production.env.example dagi telefon parametrlarini sozlang va SAHAR_PHONE=yes ni belgilang. SAHAR_CALL_TOTALS=no bo‘lsa savdo summalari agentga berilmaydi. Pullik sinovdan avval raqam va tarifni tekshiring.

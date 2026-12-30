@@ -49,3 +49,16 @@ JAR yig‘ilgach va PostgreSQL 17 buyruqlari PATH ichida bo‘lgach loyiha ildiz
 Serverda SAHAR_GEMINI=yes, SAHAR_GEMINI_MODEL va GEMINI_API_KEY berilganda direktor shaxsiy chatda `/savol matn` orqali Gemini’ga alohida savol beradi. `/maslahat` bugungi jamlangan hisobotni Gemini’ga uzatadi. Savolga mijoz ma’lumotlarini yozmang. Avvalgi suhbat saqlanmaydi. Javob amal bajarmaydi. Xizmat pullik bo‘lishi mumkin.
 
 VPS uchun [PRODUCTION.md](PRODUCTION.md) ga qarang.
+
+### Direktor suhbat rejimi
+
+`/suhbat` shaxsiy chatda 15 daqiqalik muloqotni boshlaydi. Har so‘rov bilan oxirgi uch juft savol va javob Gemini’ga uzatiladi. `/tozalash` vaqtinchalik xotirani yangilaydi, `/yopish` esa suhbatni tugatadi. Bu buyruqlar Telegram yoki provayderdagi yozishmalarni o‘chirmaydi. `/savol` va `/maslahat` mustaqil ishlaydi. Buyruqlar va boshqa foydalanuvchilarning yozishmalari suhbat xotirasiga qo‘shilmaydi.
+
+### Java kassasi uchun aksiya
+
+`/ombor` Java adminidagi SaharCatalog30 nusxasidan muddat, sotuv tezligi va tannarxni tekshiradi. Bu katalog Java adminidan sinxronlangan bo‘lishi kerak. `/qoldiq` uchun ishlatiladigan sayt nusxasida partiya muddati va tannarx tarixi yetarli emas. Mini App katalogi narxlari ushbu amallar bilan o‘zgarmaydi.
+
+- Java va bot serverida SAHAR_CAMPAIGNS=yes, botda SAHAR_CAMPAIGN_BUDGET musbat butun so‘m miqdori bo‘lsin. Hisobotlar uchun Java ulanishini ham yoqing. Avval sinov bazasida ishlating.
+- `/aksiya` Toshkent vaqti bilan 08:00–20:00 da bitta mos taklif, budjet, kod va ID beradi. Ombor nusxasi bir soatdan eski bo‘lmasin.
+- `/aksiya_ha KOD` ikki daqiqa ichida bir marta ishlaydi. Ruxsat, nusxa versiyasi, sana, narx, tannarx va budjet qayta tekshiriladi. `/aksiya_yoq` taklifni bekor qiladi. Tasdiqlanmagan taklif server qayta ishga tushsa yo‘qoladi.
+- Faol aksiyani to‘xtatish uchun `/aksiya_stop ID` yuboring. Javob uzilsa, aynan shu ID bilan holatni tekshiring. Ikkinchi taklifni boshlamang.

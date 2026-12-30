@@ -10,3 +10,7 @@ test('release refuses missing, duplicate or invalid settings without printing va
  const problems=issues({...env,SAHAR_TEST_APP_ONLY:'1',SAHAR_PLAN_AT:'25:05',SAHAR_VOICE_AT:'21:00',JAVA_PASSWORD:env.JWT_SECRET});
  assert.deepEqual(problems.sort(),['Azure Speech','SAHAR_PLAN_AT','SAHAR_TEST_APP_ONLY','duplicate secrets']);
 });
+test('incomplete optional paid services and invalid budget prevent activation',()=>{
+ assert.deepEqual(issues({...env,SAHAR_GEMINI:'yes',SAHAR_PHONE:'yes',SAHAR_CAMPAIGNS:'yes',SAHAR_CAMPAIGN_BUDGET:'-1'}),
+    ['Gemini','Phone','SAHAR_CAMPAIGN_BUDGET']);
+});

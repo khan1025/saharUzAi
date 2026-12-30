@@ -80,14 +80,14 @@ export const AdminSuppliersWorkspace: React.FC<AdminSuppliersWorkspaceProps> = (
         resPriceHist,
         resBranches
       ] = await Promise.all([
-        fetch('/api/suppliers').then(r => r.json()),
-        fetch('/api/inbound-receipts').then(r => r.json()).catch(() => []),
-        fetch('/api/supplier-payments').then(r => r.json()).catch(() => []),
-        fetch('/api/suppliers-advances').then(r => r.json()).catch(() => []),
-        fetch('/api/suppliers-adjustments').then(r => r.json()).catch(() => []),
-        fetch('/api/suppliers-audit-logs').then(r => r.json()).catch(() => []),
-        fetch('/api/suppliers-price-history').then(r => r.json()).catch(() => []),
-        fetch('/api/branches').then(r => r.json()).catch(() => [])
+        fetch('/api/suppliers', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.suppliers ?? []),
+        fetch('/api/inbound-receipts', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.receipts ?? []),
+        fetch('/api/suppliers-payments', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.payments ?? []),
+        fetch('/api/suppliers-advances', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.advances ?? []),
+        fetch('/api/suppliers-adjustments', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.adjustments ?? []),
+        fetch('/api/suppliers-audit-logs', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.logs ?? []),
+        fetch('/api/suppliers-price-history', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.history ?? []),
+        fetch('/api/branches', {headers:authService.getAdminAuthHeaders()}).then(r=>r.json()).then(d=>Array.isArray(d)?d:d.branches ?? []),
       ]);
 
       if (Array.isArray(resSuppliers)) setSuppliers(resSuppliers);
