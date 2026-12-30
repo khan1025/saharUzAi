@@ -19,6 +19,9 @@ async function check(){
  process.env.SUPER_ADMIN_PASSWORD_HASH=hashPassword(pass)
  const {startServer}=await import('../server.ts')
  const {db}=await import('../src/services/database.ts')
+ const realFetch=globalThis.fetch
+ globalThis.fetch=(url,options)=>realFetch(typeof url==='string'?url.replace('http://127.0.0.1:8080/','http://127.0.0.1:18087/'):url,options)
+ Object.assign(process.env,{SAHAR_JAVA_LOGIN:'admin',SAHAR_JAVA_PASSWORD:process.env.ADMIN_PASSWORD,SAHAR_WEB_CAMPAIGNS:'yes',SAHAR_CAMPAIGNS:'yes'})
  const app=await startServer()
  db.resetToFactory()
  const server=app.listen(0,'127.0.0.1')
@@ -67,6 +70,51 @@ async function check(){
    assert.doesNotMatch(report,/fake-private|fake-phone/)
  }
  console.log('PASS · main bot report adapter for all four Java reports')
+ process.env.SAHAR_WEB_SITES=JSON.stringify({[b.branchId]:0})
+ const promo=db.insertProduct({id:'promo-sku',name_uz:'Promo',nameUz:'Promo',sku:'A',price:10000,cost_price:7000,unit:'dona',track_inventory:true})
+ db.upsertBranchInventory(b.branchId,promo.id,{quantity:1,sale_price:10000,cost_price:7000})
+ const {createCustomerSessionToken}=await import('../src/server/adminSecurity.ts')
+ const customer=db.insertOrUpdateCustomer({id:'cust-web-fixture',name:'Fixture',phone:'+998901234567'})
+ const token=createCustomerSessionToken(customer.id)
+ const post=async(path,body)=>{
+   const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Customer-Token':token},body:JSON.stringify(body)})
+   const data=await r.json()
+   if(!r.ok)throw Error(path+' '+r.status+' '+data.error)
+   return data
+ }
+ const items=[{productId:promo.id,quantity:1}]
+ const {offer}=await post('checkout/campaign',{branch:b.branchId,items})
+ assert.equal(offer?.discount,1000)
+ const orderKey=randomUUID()
+ const body={items,customerName:'Fixture',customerPhone:'+998901234567',branch_id:b.branchId,pickupBranchId:b.branchId,deliveryMethod:'pickup',orderId:'ord-'+orderKey,webCampaign:{...offer,orderKey}}
+ const fakeKey=randomUUID()
+ const tampered={...body,orderId:'ord-'+fakeKey,webCampaign:{...body.webCampaign,orderKey:fakeKey,discount:9900}}
+ await assert.rejects(post('orders',tampered),/409/)
+ assert.equal(db.getProductBranchView(b.branchId,promo.id).branch_available,1)
+ const order=(await post('orders',body)).order
+ assert.equal(order.total,9000)
+ assert.equal((await post('orders',body)).order.id,order.id)
+ const readBudget=()=>java('result',offer.id)
+ assert.equal(Number((await readBudget()).reserved),4000)
+ console.log('PASS · Mini App checkout and replay charged one discount to shared POS budget')
+ const base='http://127.0.0.1:18087/api/'
+ const send=async(path,token,body)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
+ const login=async username=>(await (await send('auth/login','',{username,password:process.env.ADMIN_PASSWORD})).json()).access_token
+ const cash=await login('cash_test'),admin=await login('admin')
+ assert.equal((await send('v1/pos/control/enter',cash,{})).status,200)
+ const web={id:offer.id,site:offer.site,quantity:1,base:10000,price:9000,sku:'A',orderKey:randomUUID()}
+ const pos={id:offer.id,saleId:randomUUID(),quantity:1,discount:1000}
+ const online=()=>send('v1/web-campaign',admin,web)
+ const counter=()=>send('v1/pos/campaigns/reserve',cash,pos)
+ assert.equal((await send('v1/web-campaign',cash,web)).status,403)
+ assert.equal((await send('v1/web-campaign',admin,{...web,price:8000})).status,409)
+ const outcomes=await Promise.all([online(),counter()])
+ assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,409])
+ assert.equal((await (outcomes[0].ok?online:counter)()).status,200)
+ assert.equal(Number((await readBudget()).reserved),5000)
+ db.upsertBranchInventory(b.branchId,promo.id,{quantity:8,sale_price:10000,cost_price:7000})
+ assert.equal((await post('checkout/campaign',{branch:b.branchId,items})).offer,null)
+ console.log('PASS · last 1000 shared across Mini App and POS, one winner, replay, cashier denied, tampered price blocked')
  }finally{server.close()}
 }
 check().then(()=>process.exitCode=0,err=>{console.error(err.stack);process.exitCode=1}).finally(()=>{rmSync(dir,{recursive:true,force:true});process.exit()})

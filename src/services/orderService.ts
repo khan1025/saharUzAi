@@ -31,6 +31,7 @@ export interface CreateOrderPayload {
   deliveryStartTime?: string;
   deliveryEndTime?: string;
   comment?: string;
+  webCampaign?: Record<string,unknown>;
   promoCode?: string;
   promo_code?: string;
   discountAmount?: number;
@@ -599,7 +600,7 @@ export const orderService = {
     if (typeof window !== 'undefined') {
       try {
         const initDataStr = (window as any).Telegram?.WebApp?.initData || '';
-        const clientGeneratedId = `ord-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const clientGeneratedId = payload.webCampaign ? 'ord-'+String(payload.webCampaign.orderKey) : `ord-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
         const res = await fetch('/api/orders', {
           method: 'POST',
           credentials: 'include',
@@ -615,6 +616,7 @@ export const orderService = {
             orderId: clientGeneratedId,
             id: clientGeneratedId,
             idempotencyKey: clientGeneratedId,
+            webCampaign: payload.webCampaign,
             customerId: payload.customerId,
             telegram_user_id: effectiveTgId,
             telegramUserId: effectiveTgId,

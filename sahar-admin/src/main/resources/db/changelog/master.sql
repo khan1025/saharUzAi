@@ -147,3 +147,13 @@ CREATE TABLE site_operations (
  payload jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 INSERT INTO site_operations(singleton) VALUES(true);
+
+--changeset sahar:mini-app-budget-01
+CREATE TABLE web_campaign_hold (
+ order_key uuid PRIMARY KEY,
+ campaign_id uuid NOT NULL REFERENCES owner_campaign(id),
+ quantity integer NOT NULL CHECK (quantity>0),
+ discount bigint NOT NULL CHECK (discount>0),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX web_campaign_day ON web_campaign_hold(campaign_id);

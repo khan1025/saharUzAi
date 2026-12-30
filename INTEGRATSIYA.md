@@ -62,3 +62,13 @@ VPS uchun [PRODUCTION.md](PRODUCTION.md) ga qarang.
 - `/aksiya` Toshkent vaqti bilan 08:00–20:00 da bitta mos taklif, budjet, kod va ID beradi. Ombor nusxasi bir soatdan eski bo‘lmasin.
 - `/aksiya_ha KOD` ikki daqiqa ichida bir marta ishlaydi. Ruxsat, nusxa versiyasi, sana, narx, tannarx va budjet qayta tekshiriladi. `/aksiya_yoq` taklifni bekor qiladi. Tasdiqlanmagan taklif server qayta ishga tushsa yo‘qoladi.
 - Faol aksiyani to‘xtatish uchun `/aksiya_stop ID` yuboring. Javob uzilsa, aynan shu ID bilan holatni tekshiring. Ikkinchi taklifni boshlamang.
+
+### Mini App buyurtmasida Java aksiyasini qo‘llash
+
+Standart holatda o‘chiq. Avval sinov bazasida Java yangilanishini va Liquibase migratsiyasini ishga tushiring. SAHAR_CAMPAIGNS=yes, SAHAR_WEB_CAMPAIGNS=yes va SAHAR_WEB_SITES ni sozlang. Oxirgi qiymat sayt filialining haqiqiy ID sini Java filialining sonli site qiymatiga bog‘laydigan JSON obyekt. Masalan, `SAHAR_WEB_SITES='{"filial-id":0}'`. Bu qiymatni nusxa ko‘chirishdan oldin ikkala tizimdagi haqiqiy ID larni tekshiring. Har bir Java filialiga faqat bitta sayt filiali mos kelsin.
+
+Mijoz sessiyasi tasdiqlangach, rasmiylashtirish sahifasi faol taklifni oladi. Teng SKU, filial narxi, musbat tannarx, qoldiq va budjet tekshiriladi. Chegirma faqat mos mahsulotning butun miqdoriga hisoblanadi. Variant, to‘plam, mos mahsulotdagi boshqa aksiya yoki tanlangan promokod bo‘lsa taklif qo‘shilmaydi. Katalog narxi saqlanadi. Yakuniy tekshiruv o‘tmasa buyurtma rad qilinadi va savatni yangilash kerak.
+
+Kassa va sayt owner_campaign.reserved chegarasini birga ishlatadi. Sayt bandlari web_campaign_hold jadvalida. Sayt buyurtmasi ID si ord- va order_key UUID qiymatidan tashkil topadi. Kassadagi chek hisoboti sayt savdosini o‘z ichiga olmaydi. Sayt buyurtmasi bekor qilinsa yoki Java bandni yozganidan keyin sayt uzilsa, ushbu band avtomatik bo‘shamaydi. Yangi chegirma berishdan oldin buyurtma va bandni tekshiring. Bir xil tranzaksiya ikkala bazani bir vaqtda qamramaydi.
+
+`npm run test:bridge` vaqtinchalik bazada oxirgi dona, takroriy buyurtma, o‘zgartirilgan narx, ruxsatlar va bir vaqtda kelgan ikkita chegirma so‘rovini tekshiradi.

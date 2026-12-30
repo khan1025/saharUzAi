@@ -18,6 +18,14 @@ export function issues(e){
   if(e.SAHAR_PHONE==='yes'&&(!e.ELEVENLABS_API_KEY||!e.SAHAR_AGENT_ID||!e.SAHAR_TWILIO_NUMBER_ID||!/^\+[1-9]\d{7,14}$/.test(e.SAHAR_OWNER_PHONE||'')))errors.push('Phone');
   const budget=Number(e.SAHAR_CAMPAIGN_BUDGET);
   if(e.SAHAR_CAMPAIGNS==='yes'&&(!Number.isSafeInteger(budget)||budget<=0||budget>1e12))errors.push('SAHAR_CAMPAIGN_BUDGET');
+  if(e.SAHAR_WEB_CAMPAIGNS==='yes'){
+    try{
+      const sites=JSON.parse(e.SAHAR_WEB_SITES||'{}');
+      const values=Object.values(sites);
+      if(e.SAHAR_CAMPAIGNS!=='yes'||Array.isArray(sites)||!values.length||
+        values.some(n=>!Number.isSafeInteger(n)||n<0)||new Set(values).size!==values.length)errors.push('SAHAR_WEB_SITES');
+    }catch{errors.push('SAHAR_WEB_SITES')}
+  }
   if(e.SAHAR_TEST_APP_ONLY==='1')errors.push('SAHAR_TEST_APP_ONLY');
   return [...new Set(errors)];
 }

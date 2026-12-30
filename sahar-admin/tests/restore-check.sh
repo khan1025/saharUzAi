@@ -14,7 +14,7 @@ select 'Restored sales: '||count(*)||', amount: '||coalesce(sum(amount),0) from 
 select 'Restored shifts: '||count(*) from pos_shift;
 select 'Restored campaigns: '||count(*) from owner_campaign;
 SQL
-for table in pos_sale pos_shift owner_campaign campaign_hold site_sales_day site_operations; do
+for table in pos_sale pos_shift owner_campaign campaign_hold web_campaign_hold site_sales_day site_operations; do
  query="SELECT to_jsonb(t)::text AS row FROM $table t ORDER BY to_jsonb(t)::text COLLATE \"C\""
  psql -X -qAt -v ON_ERROR_STOP=1 -d "$PGDATABASE" -c "$query" >"$dir/source"
  psql -X -qAt -v ON_ERROR_STOP=1 -d "$dest" -c "$query" >"$dir/restored"

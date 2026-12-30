@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { authService } from '../services/authService';
 import { useApp } from '../context/AppContext';
 import { Header } from '../components/common/Header';
 import { DeliveryMethod, DeliverySlot } from '../types';
@@ -322,7 +323,31 @@ export const CheckoutScreen: React.FC = () => {
     return standardFeeCalc.zoneName || 'Standart zona';
   }, [isPickup, deliveryMethod, expressFeeCalc.zoneName, standardFeeCalc.zoneName, language]);
 
-  const discounts = bonusDiscount + promoDiscount + redeemedPoints;
+  const otherDiscounts=bonusDiscount+promoDiscount+redeemedPoints;
+  const offerRequest=otherDiscounts||appliedPromo||!cart.length?'':JSON.stringify({
+    branch:isPickup?selectedBranch?.id:effectiveBranch?.id,
+    items:cart.map(c=>({productId:c.productId,quantity:c.quantity,variantId:c.variantId,bundleId:(c as any).bundleId}))
+  });
+  const [quote,setQuote]=useState<{key:string;offer:Record<string,unknown>&{discount:number}}|null>(null);
+  const [refreshOffer,setRefreshOffer]=useState(0);
+  useEffect(()=>{
+    setQuote(null);
+    if(!offerRequest)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      try{
+        const response=await fetch('/api/checkout/campaign',{method:'POST',credentials:'include',
+          headers:{...authService.getCustomerAuthHeaders(),'Content-Type':'application/json'},
+          body:offerRequest,signal:controller.signal});
+        const {offer}=await response.json();
+        if(!controller.signal.aborted&&offer&&Number.isSafeInteger(offer.discount)&&offer.discount>0)
+          setQuote({key:offerRequest,offer:{...offer,orderKey:crypto.randomUUID()}});
+      }catch{/* Optional offer unavailable. Standard checkout remains usable. */}
+    },180);
+    return ()=>{clearTimeout(timer);controller.abort()};
+  },[offerRequest,refreshOffer]);
+  const webCampaign=quote?.key===offerRequest?quote.offer:undefined;
+  const discounts = otherDiscounts+(webCampaign?.discount||0);
   const currentTotal = Math.max(0, subtotal + currentDeliveryFee - discounts);
 
   // Phone input formatter for Uzbekistan numbers (+998 XX XXX XX XX)
@@ -578,6 +603,7 @@ export const CheckoutScreen: React.FC = () => {
         deliveryEndTime: isPickup ? undefined : selectedSlot?.endTime,
         comment: comment.trim() || undefined,
         addressId: isPickup ? undefined : selectedAddressId,
+        webCampaign,
         promoCode: appliedPromo?.code,
         discountAmount: promoDiscount,
         distanceKm: effectiveDistanceKm,
@@ -614,6 +640,7 @@ export const CheckoutScreen: React.FC = () => {
       });
 
       if (!createdOrder || !createdOrder.id) {
+        if(webCampaign)setRefreshOffer(n=>n+1);
         console.error('[ORDER_FAILED]', 'createOrder returned null or missing ID');
         setIsSubmitting(false);
         isSubmittingRef.current = false;
@@ -1661,6 +1688,10 @@ export const CheckoutScreen: React.FC = () => {
                 <span>-{formatMoney(promoDiscount)}</span>
               </div>
             )}
+            {webCampaign && <div role="status" className="flex justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+              <span>{language==='uz'?'SAHAR aksiyasi':'Акция SAHAR'}</span>
+              <span>−{formatMoney(webCampaign.discount)}</span>
+            </div>}
             <div className="flex justify-between text-sm font-black text-stone-900 pt-1 border-t border-stone-100">
               <span className="font-heading">{t('total')}</span>
               <span className="text-red-600 font-heading text-base">

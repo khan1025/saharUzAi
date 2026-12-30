@@ -3,7 +3,7 @@ import {branchPages} from '../../sahar-admin/automation/branches.mjs';
 import {operationsPages} from '../../sahar-admin/automation/operations.mjs';
 
 // Only internal routes can use the Java session.
-export function adminReports(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) {
+export function javaSession(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) {
   let token='', retryAfter=0;
   async function login(){
     if(Date.now()<retryAfter)throw Error('Login paused');
@@ -19,9 +19,10 @@ export function adminReports(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) 
     token=auth.access_token;
     retryAfter=0;
   }
+  let loginTask:Promise<void>|undefined;
   async function api(path:string,body?:object,allowed?:()=>boolean){
     for(let attempt=0;attempt<2;attempt++){
-      if(!token)await login();
+      if(!token)await (loginTask??=login().finally(()=>{loginTask=undefined}));
       if(body&&!allowed?.())throw Error('Access revoked');
       const res=await request('http://127.0.0.1:8080/api/v1/'+path,{
         method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,
@@ -34,6 +35,10 @@ export function adminReports(env:NodeJS.ProcessEnv, request:typeof fetch=fetch) 
     retryAfter=Date.now()+60000;
     throw Error('Session expired');
   }
+  return api;
+}
+export function adminReports(env:NodeJS.ProcessEnv,request:typeof fetch=fetch){
+  const api=javaSession(env,request);
   const marketing=promotions(env,api);
   return async (cmd:string,day:string,arg?:string,allowed?:()=>boolean):Promise<string[]>=>{
     if(![...campaignCommands,'filial','jamoa','smena','qoldiq'].includes(cmd)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Report');

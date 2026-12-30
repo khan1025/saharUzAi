@@ -21,6 +21,7 @@ try {
 }
 import { createServer as createViteServer } from 'vite';
 import { botService } from './src/telegram/botService';
+import { webCampaign } from './src/server/webCampaign';
 import { webhookService, director } from './src/telegram/webhookService';
 import { adminBotService } from './src/telegram/adminBotService';
 import { notificationService } from './src/telegram/notificationService';
@@ -12321,6 +12322,16 @@ export async function startServer() {
   });
 
   // Place a New Order Authoritatively on Server
+  const webOffers = webCampaign(process.env,db);
+  app.post('/api/checkout/campaign', async (req:Request,res:Response)=>{
+    res.setHeader('Cache-Control','no-store');
+    try{
+      const offer=resolveUserContext(req).customerId
+        ? await webOffers.quote(req.body.branch,req.body.items) : null;
+      res.json({offer});
+    }catch{res.json({offer:null});}
+  });
+
   app.post('/api/orders', async (req: Request, res: Response) => {
     const startTime = Date.now();
     try {
@@ -12547,7 +12558,7 @@ export async function startServer() {
       if (Array.isArray(items) && items.length > 0) {
         itemsToInsert = items.map((i: any) => ({
           productId: i.productId || i.product_id || i.id,
-          quantity: Number(i.quantity) || 1,
+          quantity: Number(i.quantity),
         }));
       } else {
         let cart = db.getCartItems(canonicalCustId);
@@ -12575,6 +12586,9 @@ export async function startServer() {
       let verifiedSubtotal = 0;
       const requestedQtyMap = new Map<string, number>();
       for (const it of itemsToInsert) {
+        if(typeof it.productId!=='string'||!Number.isFinite(it.quantity)||it.quantity<=0||it.quantity>1000000){
+          res.status(400).json({success:false,error:'Mahsulot yoki miqdor noto‘g‘ri.'});return;
+        }
         const prod = db.getProductById(it.productId);
         if (!prod) {
           const errMsg = `Mahsulot topilmadi: ${it.productId}`;
@@ -12586,15 +12600,6 @@ export async function startServer() {
         }
         const totalForProd = (requestedQtyMap.get(it.productId) || 0) + (Number(it.quantity) || 0);
         requestedQtyMap.set(it.productId, totalForProd);
-        if (prod.track_inventory !== false && !prod.allow_backorder) {
-          const available = prod.stock_quantity ?? prod.stockQuantity ?? 0;
-          if (totalForProd > available + 0.0001) {
-            const errMsg = `"${prod.name_uz || prod.nameUz || prod.name}" mahsulotidan omborda yetarli qoldiq yo‘q (mavjud: ${available}, so‘ralgan: ${totalForProd})`;
-            console.error('[ORDER_FAILED]', { reason: errMsg, statusCode: 400 });
-            res.status(400).json({ success: false, error: errMsg, statusCode: 400 });
-            return;
-          }
-        }
         verifiedSubtotal += prod.price * it.quantity;
       }
 
@@ -12612,20 +12617,47 @@ export async function startServer() {
         canonicalCustId,
         itemsToInsert,
         verifiedSubtotal
-      );
+      ) + JSON.stringify([req.body.branch_id||req.body.branchId||req.body.pickupBranchId,
+        req.body.webCampaign?.id||null,promoCode||promo_code||null,deliveryMethod]);
 
+      if(idempotencyKey && (typeof idempotencyKey!=='string'||idempotencyKey.length>200)){
+        res.status(400).json({success:false,error:'Buyurtma kaliti noto‘g‘ri.'});return;
+      }
       const existingRecord = idempotencyKey
         ? idempotencyService.getExistingRecord(idempotencyKey, fingerprint)
         : idempotencyService.getExistingRecord('', fingerprint);
 
+      if(existingRecord && (existingRecord.customerId!==canonicalCustId||existingRecord.fingerprint!==fingerprint||existingRecord.status==='PENDING')){
+        res.status(409).json({success:false,error:'Buyurtma avval yuborilgan. Holatini tekshiring.'});return;
+      }
       if (existingRecord && existingRecord.status === 'RESOLVED') {
         logger.info('API_ORDERS', `Duplicate order avoided by Idempotency Engine: ${existingRecord.key || fingerprint}`);
         res.status(existingRecord.statusCode || 200).json(existingRecord.responsePayload);
         return;
       }
 
+      // A retry of a completed last-unit sale must return its original receipt.
+      for(const [productId,totalForProd] of requestedQtyMap){
+        const prod=db.getProductById(productId)!;
+        if (prod.track_inventory !== false && !prod.allow_backorder) {
+          const available = prod.stock_quantity ?? prod.stockQuantity ?? 0;
+          if (totalForProd > available + 0.0001) {
+            const errMsg = `"${prod.name_uz || prod.nameUz || prod.name}" mahsulotidan omborda yetarli qoldiq yo‘q (mavjud: ${available}, so‘ralgan: ${totalForProd})`;
+            console.error('[ORDER_FAILED]', { reason: errMsg, statusCode: 400 });
+            res.status(400).json({ success: false, error: errMsg, statusCode: 400 });
+            return;
+          }
+        }
+      }
+
       if (idempotencyKey) {
-        idempotencyService.startProcessing(idempotencyKey, canonicalCustId, fingerprint);
+        if(!idempotencyService.startProcessing(idempotencyKey,canonicalCustId,fingerprint)){
+          res.status(409).json({success:false,error:'Buyurtma qabul qilinmoqda.'});return;
+        }
+        res.once('finish',()=>{
+          if(res.statusCode>=400&&idempotencyService.getExistingRecord(idempotencyKey)?.status==='PENDING')
+            idempotencyService.fail(idempotencyKey,'Order rejected');
+        });
       }
 
       const config = db.getDeliveryConfig();
@@ -12807,7 +12839,14 @@ export async function startServer() {
       }
 
       const appliedPromo = promoCode || promo_code;
-      const appliedDiscount = discountAmount || discount_amount || 0;
+      // Never accept monetary discounts supplied by the browser.
+      let appliedDiscount = 0;
+      const campaign=req.body.webCampaign;
+      if(campaign&&(!ctx.customerId||appliedPromo||discountAmount||discount_amount||
+          !Array.isArray(items)||!items.length||items.some((i:any)=>i.variantId||i.variant_id||i.bundleId))){
+        res.status(409).json({success:false,error:'Aksiya shartlarini qayta tekshiring.'});
+        return;
+      }
       const chosenPayment = paymentMethod || payment_method || 'cash_on_delivery';
 
       const calcSource: 'GPS' | 'Saved Location' | 'Routing API' =
@@ -12882,6 +12921,8 @@ export async function startServer() {
       const lockedOrderRes = await db.withBranchStockLocks(
         lockProductIds.map((productId) => ({ branchId: fulfillingHub.id, productId })),
         async () => {
+        const invalidOffer=()=>({blocked:true as const,error:'Aksiya yoki qoldiq o‘zgardi. Savatni yangilang.',insufficientItems:[]});
+        if((campaign&&desiredId!=='ord-'+campaign.orderKey)||db.getOrderById(desiredId))return invalidOffer();
         let branchStockReserved = false;
         if (chosenBranchObj && db.getBranchInventory(chosenBranchObj.id).length > 0) {
           const reserveRes = db.reserveBranchStock(
@@ -12905,6 +12946,16 @@ export async function startServer() {
           branchStockReserved = true;
         }
 
+        if(campaign){
+          try{
+            appliedDiscount=await webOffers.reserve(fulfillingHub.id,itemsToInsert,campaign,branchStockReserved);
+          }catch{
+            if(branchStockReserved)db.releaseBranchStock(fulfillingHub.id,
+              itemsToInsert.map(it=>({product_id:it.productId,quantity:it.quantity})),
+              desiredId,'campaign_release:'+desiredId,{id:finalCustId,name:resolvedName});
+            return invalidOffer();
+          }
+        }
         const inserted = db.insertOrder(
           {
             id: desiredId,
@@ -12987,10 +13038,10 @@ export async function startServer() {
         return { blocked: false as const, result: inserted };
       });
 
-      if (lockedOrderRes.blocked) {
+      if (lockedOrderRes.blocked === true) {
         res.status(409).json({
           success: false,
-          code: 'INSUFFICIENT_BRANCH_STOCK',
+          code: campaign?'CAMPAIGN_CHANGED':'INSUFFICIENT_BRANCH_STOCK',
           error: lockedOrderRes.error,
           insufficientItems: lockedOrderRes.insufficientItems,
         });
@@ -13149,10 +13200,6 @@ export async function startServer() {
       res.status(201).json(responsePayload);
     } catch (err: any) {
       const errMsg = err?.message || 'Buyurtma rasmiylashtirishda xatolik yuz berdi';
-      const failedKey = (req.headers['idempotency-key'] || req.headers['x-idempotency-key'] || req.body?.idempotencyKey || req.body?.idempotency_key) as string | undefined;
-      if (failedKey) {
-        idempotencyService.fail(failedKey, errMsg);
-      }
       console.error('[ORDER_CREATE_FAILED]', {
         error: errMsg,
         stack: err?.stack,

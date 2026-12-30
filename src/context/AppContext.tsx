@@ -213,6 +213,7 @@ interface AppContextType {
     deliveryEndTime?: string;
     comment?: string;
     addressId?: string;
+    webCampaign?: Record<string,unknown>;
     promoCode?: string;
     promo_code?: string;
     discountAmount?: number;
@@ -2668,6 +2669,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       deliveryEndTime,
       comment,
       addressId,
+      webCampaign,
       promoCode,
       promo_code,
       discountAmount,
@@ -2728,7 +2730,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       deliveryEndTime?: string;
       comment?: string;
       addressId?: string;
-      promoCode?: string;
+      webCampaign?: Record<string,unknown>;
+    promoCode?: string;
       promo_code?: string;
       discountAmount?: number;
       discount_amount?: number;
@@ -2815,6 +2818,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         deliveryStartTime,
         deliveryEndTime,
         comment,
+        webCampaign,
         promoCode: appliedCode,
         promo_code: appliedCode,
         discountAmount: finalDiscount,
