@@ -103,7 +103,7 @@ export const HomeScreen: React.FC = () => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const effectiveProducts = useMemo(() => {
-    return (products || []).filter((p) => (p as any).visibility !== 'HIDDEN' && p.status !== 'archived');
+    return (products || []).filter((p) => p.customer_visibility !== 'HIDDEN' && (p as any).visibility !== 'HIDDEN' && p.status !== 'archived');
   }, [products]);
 
   const effectiveCategories = useMemo(() => categories || [], [categories]);

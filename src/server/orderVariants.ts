@@ -13,7 +13,8 @@ export function variantQuote() {
     const key = JSON.stringify([line.productId, id]);
     const count = (quantities.get(key) ?? 0) + line.quantity;
     quantities.set(key, count);
-    if (!variant || variant.isAvailable === false || !Number.isFinite(variant.price) ||
+    if (!variant || variant.isAvailable === false || variant.status === 'pending' ||
+        variant.status === 'out_of_stock' || !Number.isFinite(variant.price) ||
         variant.price <= 0 || !Number.isFinite(variant.stockQuantity) ||
         count > (variant.stockQuantity ?? 0) + 0.0001) return null;
     return variant.price;

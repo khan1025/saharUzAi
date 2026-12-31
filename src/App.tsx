@@ -422,7 +422,7 @@ const MainAppContent: React.FC = () => {
         {/* Global Product Details Modal / Sheet */}
         {activeProductModal && (
           <Suspense fallback={null}>
-            <ProductDetailsScreen
+            <ProductDetailsScreen key={activeProductModal.id}
               product={activeProductModal}
               onClose={closeProductDetails}
             />

@@ -1,4 +1,5 @@
-import { StoreImage } from '../components/common/StoreImage';
+import { ProductGallery } from '../components/product/ProductGallery';
+import { canSellVariant, packInfo, storeOffer } from '../utils/storeOffer';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Product, ProductVariant } from '../types';
@@ -59,6 +60,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     t,
   } = useApp();
 
+  const offer = storeOffer(product);
   const isLaysMaster = product.id === 'prod-lays-master';
   const hasVariants = Boolean(
     product.has_variants ||
@@ -89,7 +91,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
   const [laysWeight, setLaysWeight] = useState<string>(() => {
     if (!isLaysMaster) return '';
     if (Array.isArray(product.variants)) {
-      const firstInStock = product.variants.find((v) => v.isAvailable && v.stockQuantity > 0);
+      const firstInStock = offer.first;
       if (firstInStock?.weight) return firstInStock.weight;
     }
     return laysWeights[0] || '20 g';
@@ -99,7 +101,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     if (!isLaysMaster) return '';
     if (Array.isArray(product.variants)) {
       const matched = product.variants.find(
-        (v) => v.weight === laysWeight && v.isAvailable && v.stockQuantity > 0
+        (v) => v.weight === laysWeight && canSellVariant(v)
       );
       if (matched?.flavor) {
         const foundDef = LAYS_FLAVORS.find((f) => f.nameUz.toLowerCase() === matched.flavor?.toLowerCase());
@@ -113,7 +115,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
   const [selectedVariantId, setSelectedVariantId] = useState<string>(() => {
     if (!hasVariants || isLaysMaster) return '';
     if (Array.isArray(product.variants) && product.variants.length > 0) {
-      const firstInStock = product.variants.find((v) => v.isAvailable && v.stockQuantity > 0);
+      const firstInStock = offer.first;
       return firstInStock ? firstInStock.id : product.variants[0].id;
     }
     return '';
@@ -146,9 +148,9 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
   // 4. STANDARD QUANTITY STEPPER (1, 2, 3...)
   const currentCartQty = getItemQuantity(product.id, activeVariant?.id);
   const [localQty, setLocalQty] = useState(1);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
   React.useEffect(() => {
-    setActiveImageIndex(0);
+
     setLocalQty(1);
     setWeightedKg(1);
   }, [product.id, activeVariant?.id]);
@@ -157,23 +159,17 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
   const title = getProductDisplayName(product, language);
   const description =
     language === 'uz'
-      ? product.descriptionUz || product.description_uz || 'SAHAR.UZ sifatli va kafolatlangan mahsuloti.'
-      : product.descriptionRu || product.description_ru || 'Качественный и сертифицированный продукт SAHAR.UZ.';
+      ? product.descriptionUz || product.description_uz
+      : product.descriptionRu || product.description_ru;
 
   const unitText = formatUnit(product.sale_unit || product.unit || 'dona', language);
 
   // Stock & Out of stock calculations
   const isVariantPending = hasVariants && (!activeVariant || activeVariant.status === 'pending');
   const isVariantOutOfStock = hasVariants && Boolean(activeVariant && (activeVariant.stockQuantity <= 0 || activeVariant.status === 'out_of_stock'));
-  const isVariantAvailable = hasVariants && Boolean(activeVariant && activeVariant.stockQuantity > 0 && activeVariant.status !== 'pending');
-
-  const isOutOfStock = hasVariants
-    ? !isVariantAvailable
-    : product.status === 'out_of_stock' ||
-      (product.stock_quantity !== undefined && product.stock_quantity <= 0) ||
-      (product.stockQuantity !== undefined && product.stockQuantity <= 0) ||
-      product.is_available === false ||
-      product.inStock === false;
+  const isOutOfStock = !offer.available || (hasVariants && (!activeVariant || !canSellVariant(activeVariant)));
+  const stock = activeVariant?.stockQuantity ?? product.stock_quantity ?? product.stockQuantity ?? Infinity;
+  const overLimit = currentCartQty + (isWeighted ? weightedQty : localQty) > stock + 0.0001;
 
   // Current Unit Price
   const baseUnitPrice = hasVariants
@@ -185,11 +181,12 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     ? Math.round(baseUnitPrice * weightedQty)
     : baseUnitPrice * localQty;
 
-  const effectiveOldPrice = product.oldPrice ?? product.old_price;
+  const comparison = isWeighted ? undefined : packInfo(product, baseUnitPrice, activeVariant);
+  const effectiveOldPrice = hasVariants ? activeVariant?.oldPrice : product.oldPrice ?? product.old_price;
   const discountPercent =
     effectiveOldPrice && effectiveOldPrice > baseUnitPrice
       ? Math.round(((effectiveOldPrice - baseUnitPrice) / effectiveOldPrice) * 100)
-      : product.discount_percent || null;
+      : null;
 
   const outOfStockText = isVariantPending
     ? (language === 'uz' ? 'Hozircha mavjud emas' : 'Пока нет в наличии')
@@ -198,25 +195,23 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     : (language === 'uz' ? 'Hozirda sotuvda mavjud emas' : 'Временно нет в наличии');
 
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock || overLimit) return;
     haptic.impact('medium');
     const finalQty = isWeighted ? weightedQty : localQty;
     addToCart(product, finalQty, activeVariant);
   };
 
-  const gallery = Array.from(new Set([activeVariant?.image, product.image, ...(product.images ?? [])]
+  const gallery = Array.from(new Set([activeVariant?.image, ...(product.image_verification_status === 'MISSING' ? [] : [product.image, ...(product.images ?? [])])]
     .filter((src): src is string => typeof src === 'string' && !!src.trim())));
-  const index = activeImageIndex < gallery.length ? activeImageIndex : 0;
-  const displayImage = gallery[index];
-
-  // Similar products in same category
-  const similarProducts = products
-    .filter((p) => (p.categoryId === product.categoryId || p.category_id === product.category_id) && p.id !== product.id && !p.is_variant_child)
-    .slice(0, 3);
-  const fallbackSimilar = similarProducts.length >= 3 ? similarProducts : products.filter((p) => p.id !== product.id && !p.is_variant_child).slice(0, 3);
+  const categoryId = product.categoryId || product.category_id;
+  const similarProducts = products.filter(p => categoryId && (p.categoryId || p.category_id) === categoryId
+    && p.id !== product.id && !p.is_variant_child && !p.isVariantChild && p.is_active !== false && p.status !== 'archived'
+    && p.customer_visibility !== 'HIDDEN' && (!('visibility' in p) || p.visibility !== 'HIDDEN') && storeOffer(p).available).slice(0,4);
 
   // Packaging badge text
   const packageDisplayLabel = useMemo(() => {
+    if (isWeighted) return '1 kg';
+    if (comparison) return comparison.size + ' ' + comparison.unit;
     if (product.weight_volume_display) {
       return `1 ${unitText} — ${product.weight_volume_display}`;
     }
@@ -230,11 +225,11 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
       return `1 ${unitText} (${product.items_per_package} dona)`;
     }
     return `1 ${unitText}`;
-  }, [product, unitText]);
+  }, [product, unitText, comparison, isWeighted]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-center items-end sm:items-center animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-stone-900 w-full max-w-md max-h-[95vh] sm:rounded-3xl rounded-t-[32px] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-300">
+      <div className="bg-white dark:bg-stone-900 w-full max-w-md max-h-[95dvh] sahar-sheet sm:rounded-3xl rounded-t-[32px] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-300">
         
         {/* Top Navigation Bar: [← Back] [♡ Favorite] [🛒 Cart] */}
         <div className="sticky top-0 z-20 px-4 py-3 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md flex items-center justify-between border-b border-stone-100 dark:border-stone-800">
@@ -243,8 +238,8 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
               haptic.impact('light');
               onClose();
             }}
-            className="w-9 h-9 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 active:scale-95 flex items-center justify-center text-stone-700 dark:text-stone-300 cursor-pointer transition-transform"
-            aria-label="Orqaga"
+            className="w-11 h-11 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 active:scale-95 flex items-center justify-center text-stone-700 dark:text-stone-300 cursor-pointer transition-transform"
+            aria-label={language === 'uz' ? 'Orqaga' : 'Назад'}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -259,7 +254,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                 haptic.impact('light');
                 toggleFavorite(product.id);
               }}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+              className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                 favorite
                   ? 'bg-rose-50 text-rose-600'
                   : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
@@ -275,7 +270,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                 onClose();
                 navigate('cart');
               }}
-              className="w-9 h-9 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 active:scale-95 flex items-center justify-center text-stone-700 dark:text-stone-300 relative cursor-pointer"
+              className="w-11 h-11 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 active:scale-95 flex items-center justify-center text-stone-700 dark:text-stone-300 relative cursor-pointer"
               aria-label="Savat"
             >
               <ShoppingBag className="w-5 h-5" />
@@ -291,44 +286,8 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
         {/* Scrollable Modal Content */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
           
-          {/* Main Product Image */}
-          <div className="relative aspect-square w-full rounded-3xl bg-stone-50 dark:bg-stone-800/50 flex items-center justify-center overflow-hidden border border-stone-100 dark:border-stone-800">
-            <StoreImage
-              src={displayImage}
-              alt={title}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-contain object-center transition-transform duration-300 hover:scale-105"
-            />
-
-            {/* Discount Badge */}
-            {discountPercent && discountPercent > 0 && (
-              <div className="absolute top-3 left-3 bg-red-600 text-white text-xs font-black px-2.5 py-1 rounded-xl shadow-md">
-                -{discountPercent}%
-              </div>
-            )}
-
-            {/* Out of Stock Overlay */}
-            {isOutOfStock && (
-              <div className="absolute inset-0 bg-stone-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
-                <span className="bg-stone-900/90 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-md border border-white/20">
-                  {outOfStockText}
-                </span>
-              </div>
-            )}
-
-            {gallery.length > 1 && (
-              <div className="absolute bottom-1 flex max-w-full overflow-x-auto rounded-full bg-white/90">
-                {gallery.map((src, idx) => (
-                  <button key={src} type="button" onClick={() => setActiveImageIndex(idx)}
-                    className="grid w-10 h-10 shrink-0 place-items-center"
-                    aria-current={index === idx ? 'true' : undefined}
-                    aria-label={(language === 'uz' ? 'Rasm ' : 'Фото ') + (idx + 1)}>
-                    <span className={index === idx ? 'rounded-full w-2 h-2 bg-red-600' : 'rounded-full w-2 h-2 bg-stone-400'} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductGallery key={activeVariant?.id || product.id} photos={gallery} title={title}
+            uz={language === 'uz'} discount={discountPercent} unavailable={isOutOfStock ? outOfStockText : undefined} />
 
           {/* Product Header Info: Title, Rating, Package Specification */}
           <div className="space-y-1">
@@ -344,7 +303,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                     <span>{product.rating.toFixed(1)}</span>
                   </span>
                   {typeof product.reviewsCount === 'number' && product.reviewsCount > 0 && (
-                    <span>({product.reviewsCount} ta baho)</span>
+                    <span>({product.reviewsCount} {language === 'uz' ? 'ta baho' : 'оценок'})</span>
                   )}
                   <span>·</span>
                 </>
@@ -379,7 +338,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                 </span>
               ) : (
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black font-heading text-red-600">
+                  <span className="text-2xl font-black font-heading text-[#a42140] dark:text-rose-300">
                     {formatMoney(currentTotal)}
                   </span>
                   {isWeighted && (
@@ -404,10 +363,13 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
               )}
             </div>
 
+            {comparison && comparison.per !== baseUnitPrice && (
+              <p className="text-xs text-stone-600 dark:text-stone-300">≈ {formatMoney(comparison.per)} / {comparison.base}</p>
+            )}
             {/* Live Stock Status Indicator */}
             {hasVariants && activeVariant && (
               <div className="pt-1 flex items-center gap-2">
-                {activeVariant.stockQuantity > 0 ? (
+                {canSellVariant(activeVariant) ? (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
                     <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
                     <span>{language === 'uz' ? `Omborda mavjud: ${activeVariant.stockQuantity} dona` : `В наличии: ${activeVariant.stockQuantity} шт`}</span>
@@ -446,7 +408,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                   {laysWeights.map((wt) => {
                     const isSelected = laysWeight === wt;
                     const hasStockForWeight = (product.variants || []).some(
-                      (v) => v.weight === wt && v.isAvailable && v.stockQuantity > 0
+                      (v) => v.weight === wt && canSellVariant(v)
                     );
 
                     return (
@@ -496,7 +458,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                       return matchW && matchF;
                     });
 
-                    const inStock = Boolean(variantForThis && variantForThis.stockQuantity > 0 && variantForThis.status !== 'pending');
+                    const inStock = Boolean(variantForThis && canSellVariant(variantForThis));
                     const isPending = !variantForThis || variantForThis.status === 'pending';
 
                     return (
@@ -567,11 +529,13 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {product.variants.map((v) => {
                   const isSelected = activeVariant?.id === v.id;
-                  const inStock = v.isAvailable && v.stockQuantity > 0;
+                  const inStock = canSellVariant(v);
 
                   return (
                     <button
                       key={v.id}
+                      aria-pressed={isSelected}
+                      disabled={!inStock}
                       type="button"
                       onClick={() => {
                         haptic.selection();
@@ -653,44 +617,10 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
             </div>
           )}
 
-          {/* ======================================================== */}
-          {/* OPTION 4: STANDARD PACKAGED PRODUCTS (Dona / Pachka / etc)*/}
-          {/* (NO FAKE 0.5kg/1kg/2kg WEIGHT BUTTONS!)                   */}
-          {/* ======================================================== */}
-          {!hasVariants && !isWeighted && (
-            <div className="py-2 px-3 bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-100 dark:border-stone-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Package className="w-4 h-4 text-stone-500" />
-                <span className="text-xs font-bold text-stone-700 dark:text-stone-300">
-                  {language === 'uz' ? 'Qadoq va sotuv birligi:' : 'Упаковка и единица:'}
-                </span>
-              </div>
-              <span className="text-xs font-extrabold text-stone-900 dark:text-white bg-white dark:bg-stone-800 px-2.5 py-1 rounded-xl border border-stone-200/80 dark:border-stone-700">
-                {packageDisplayLabel}
-              </span>
-            </div>
-          )}
-
-          {/* Mahsulot haqida (Description & Trust Badges) */}
-          <div className="space-y-2 pt-2 border-t border-stone-100 dark:border-stone-800">
-            <h3 className="font-bold text-xs text-stone-900 dark:text-stone-100">
-              {language === 'uz' ? 'Mahsulot haqida' : 'О товаре'}
-            </h3>
-            <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-              {description}
-            </p>
-
-            <div className="flex items-center gap-3 pt-1 flex-wrap text-[11px] text-stone-700 dark:text-stone-300 font-semibold">
-              <span className="flex items-center gap-1 text-emerald-600">
-                <CheckCircle2 className="w-3.5 h-3.5 fill-emerald-100 text-emerald-600" />
-                <span>{language === 'uz' ? 'Sifat kafolati' : 'Гарантия качества'}</span>
-              </span>
-              <span className="flex items-center gap-1 text-emerald-600">
-                <CheckCircle2 className="w-3.5 h-3.5 fill-emerald-100 text-emerald-600" />
-                <span>{language === 'uz' ? 'Tezkor yetkazib berish' : 'Быстрая доставка'}</span>
-              </span>
-            </div>
-          </div>
+          {description && <section className="space-y-2 pt-3 border-t border-stone-100 dark:border-stone-800">
+            <h3 className="font-bold text-sm">{language === 'uz' ? 'Mahsulot haqida' : 'О товаре'}</h3>
+            <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">{description}</p>
+          </section>}
 
           {currentCartQty > 0 && (
             <p className="text-xs font-semibold text-stone-600 dark:text-stone-300">
@@ -755,7 +685,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                   type="button"
                   onClick={() => {
                     haptic.impact('light');
-                    const maxAllowed = activeVariant ? (activeVariant.stockQuantity || 99) : 99;
+                    const maxAllowed = Math.max(1, Math.min(99, Math.floor(stock - currentCartQty)));
                     setLocalQty(Math.min(maxAllowed, localQty + 1));
                   }}
                   className="w-8 h-8 rounded-lg bg-white dark:bg-stone-700 hover:bg-stone-200 active:scale-90 flex items-center justify-center font-bold text-stone-800 dark:text-white shadow-2xs cursor-pointer"
@@ -775,17 +705,18 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
                 handleAddToCart();
                 onClose();
               }}
-              disabled={isOutOfStock}
+              disabled={isOutOfStock || overLimit}
               className={`w-full h-12 text-white rounded-2xl font-black text-sm shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                isOutOfStock
+                isOutOfStock || overLimit
                   ? 'bg-stone-300 dark:bg-stone-700 cursor-not-allowed text-stone-500 shadow-none'
-                  : 'bg-red-600 hover:bg-red-700 active:scale-[0.98] shadow-red-600/30'
+                  : 'bg-[#a42140] hover:bg-[#841831] motion-safe:active:scale-[0.98] shadow-rose-900/20'
               }`}
             >
               <ShoppingBag className="w-4 h-4 stroke-[2.2]" />
               <span>
                 {isOutOfStock
                   ? outOfStockText
+                  : overLimit ? (language === 'uz' ? 'Qoldiq yetarli emas' : 'Недостаточно товара')
                   : language === 'uz'
                   ? `Savatga qo‘shish (${formatMoney(currentTotal)})`
                   : `В корзину (${formatMoney(currentTotal)})`}
@@ -793,17 +724,17 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
             </button>
           </div>
 
-          {/* O'xshash mahsulotlar 3-column grid */}
+          {similarProducts.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-stone-100 dark:border-stone-800">
             <h3 className="font-bold text-xs text-stone-900 dark:text-stone-100">
               {language === 'uz' ? 'O‘xshash mahsulotlar' : 'Похожие товары'}
             </h3>
-            <div className="grid grid-cols-3 gap-2">
-              {fallbackSimilar.map((simProd) => (
+            <div className="grid grid-cols-2 gap-2">
+              {similarProducts.map((simProd) => (
                 <ProductCard key={simProd.id} product={simProd} />
               ))}
             </div>
-          </div>
+          </div>)}
         </div>
       </div>
     </div>

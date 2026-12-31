@@ -329,3 +329,49 @@ input.pos-dark-input:-webkit-autofill:active {
   .store-price-update { animation: sahar-store-reveal 180ms ease-out; }
   .store-search-update { animation: sahar-store-reveal 120ms ease-out; }
 }
+
+.sahar-card {
+  --wine:#a42140; --ink:#2e2226; --tint:#fff1f2; --surface:#fff;
+  isolation:isolate; position:relative; display:flex; flex-direction:column; min-width:0;
+  background:var(--surface); color:var(--ink); border-radius:20px; border:1px solid #926b751c;
+  box-shadow:0 3px 12px #51233807; padding:7px; width:100%; overflow-wrap:anywhere;
+}
+.dark .sahar-card {--wine:#ffafbe; --ink:#fff7f8; --tint:#4f2230; --surface:#241e21; border-color:#ffffff18}
+.sahar-photo {aspect-ratio:1; border-radius:15px; overflow:hidden; position:relative; background:#faf7f4}
+.dark .sahar-photo {background:#352d31}
+.sahar-photo > span[aria-hidden] {background:radial-gradient(circle at 52% 42%,var(--surface),var(--tint));color:var(--wine)}
+.sahar-heart {position:absolute; z-index:2; top:0;right:0;width:44px;height:44px;display:grid;place-items:center;color:#725960;cursor:pointer}
+.sahar-heart:before {content:'';position:absolute;inset:6px;background:#fffffff2;box-shadow:0 2px 6px #50253010;border-radius:50%;z-index:-1}
+.sahar-heart[aria-pressed=true] {color:#b01a41}
+.sahar-sale,.sahar-tag {position:absolute;top:8px;left:7px;border-radius:8px;padding:4px 7px;line-height:1.2;background:#a42140;color:white;font-weight:750;font-size:11px;max-width:calc(100% - 52px)}
+.sahar-tag {background:#ffeac1;color:#724409;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.sahar-copy {flex:1;display:flex;flex-direction:column;min-width:0;padding:9px 4px 4px;gap:4px}
+.sahar-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:left;font-weight:700;font-size:13px;line-height:1.35;cursor:pointer}
+.sahar-title:after {content:'';position:absolute;inset:0;z-index:1;border-radius:20px}
+.sahar-title:focus-visible:after {outline:2px solid var(--wine);outline-offset:-2px}
+.sahar-price {font-size:clamp(14px,3.7vw,17px);letter-spacing:-.025em;line-height:1.35;color:var(--wine);font-weight:800}
+.sahar-action {position:relative;z-index:2;margin-top:5px;font-size:12px;font-weight:700}
+.sahar-action>button,.sahar-step {display:flex;justify-content:center;align-items:center;width:100%;gap:5px;min-height:44px;background:var(--tint);color:var(--wine);border-radius:13px;cursor:pointer}
+.sahar-step {justify-content:space-between;gap:0;color:white;background:#a42140}
+.sahar-step button {display:grid;place-items:center;min-width:0;width:43px;height:44px;cursor:pointer}
+.sahar-step button:disabled {opacity:.45}
+.sahar-row {flex-direction:row;align-items:center;gap:6px}
+.sahar-row .sahar-photo {width:38%;max-width:155px}
+.sahar-gallery {background:radial-gradient(ellipse at center,#fff 35%,#f8f3ef);touch-action:pan-y pinch-zoom}
+.sahar-zoom {position:fixed;inset:0;margin:auto;border:0;background:#fff;width:min(94vw,850px);max-height:94dvh;border-radius:22px;padding:0}
+.sahar-zoom::backdrop {background:#1b0e16c9}
+@keyframes sahar-heart-pop {45%{transform:scale(1.28) rotate(-9deg)}}
+@keyframes sahar-photo-in {from{opacity:.4;transform:scale(.975)}to{opacity:1;transform:none}}
+@keyframes sahar-sheet-in {from{opacity:.6;transform:translateY(32px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .sahar-heart[aria-pressed=true] svg {animation:sahar-heart-pop .24s ease-out}
+  .sahar-step,.sahar-gallery img,.sahar-zoom[open] {animation:sahar-photo-in .19s ease-out}
+  .sahar-sheet {animation:sahar-sheet-in .26s cubic-bezier(.22,1,.36,1)}
+  .sahar-card,.sahar-action>button,.sahar-photo img {transition:transform .2s ease,box-shadow .2s ease,background-color .2s ease}
+  .sahar-action button:active {transform:scale(.95)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .sahar-card:hover {transform:translateY(-2px);box-shadow:0 8px 22px #54232c13}
+  .sahar-card:hover .sahar-photo img {transform:scale(1.045)}
+  .sahar-action>button:hover {background:#a42140;color:#fff}
+}

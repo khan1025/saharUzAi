@@ -77,7 +77,7 @@ export const CatalogScreen: React.FC = () => {
 
   // Filter and sort products
   const {items:filteredProducts, suggestion} = useMemo(() => {
-    let list = products.filter((p) => (p as any).visibility !== 'HIDDEN' && p.status !== 'archived');
+    let list = products.filter((p) => p.customer_visibility !== 'HIDDEN' && (p as any).visibility !== 'HIDDEN' && p.status !== 'archived');
 
     if (activeCategory) {
       list = list.filter((p) => p.categoryId === activeCategory || p.category_id === activeCategory);
