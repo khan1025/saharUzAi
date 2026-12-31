@@ -137,7 +137,7 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
     const acceptUpdate = (next?: Order) => {
       if (!isMounted || !next?.status || next.id !== latest.id) return;
       const statusChanged = next.status !== latest.status;
-      const fields = ['estimatedDeliveryTime', 'deliveryTimeSlot', 'deliverySlotLabel',
+      const fields = ['payment_status','paymentStatus','paid_at','estimatedDeliveryTime', 'deliveryTimeSlot', 'deliverySlotLabel',
         'courier_phone', 'assigned_courier_phone', 'courierPhone', 'courier_name', 'courierName'] as const;
       if (!statusChanged && !fields.some(k => k in next && Reflect.get(next,k) !== Reflect.get(latest,k))) return;
       if (statusChanged) haptic.notification('success');

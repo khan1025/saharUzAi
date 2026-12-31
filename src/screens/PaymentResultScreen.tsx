@@ -1,3 +1,5 @@
+import { paymentLabel } from '../utils/paymentLabel';
+import { authService } from '../services/authService';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
@@ -19,7 +21,7 @@ interface PaymentStatusResponse {
   orderId: string;
   orderNumber?: string;
   orderStatus: string;
-  paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+  paymentStatus: import('../types').PaymentStatus | 'PARTIALLY_REFUNDED' | 'PARTIALLY_PAID';
   provider?: string;
   amount: number;
   paidAt?: string;
@@ -36,7 +38,7 @@ export const PaymentResultScreen: React.FC = () => {
   // Extract orderId and provider from URL search query
   const queryParams = new URLSearchParams(window.location.search);
   const orderId = queryParams.get('orderId') || queryParams.get('order_id') || '';
-  const provider = queryParams.get('provider') || '';
+  const active = React.useRef<AbortController | null>(null);
 
   const checkStatus = async () => {
     if (!orderId) {
@@ -49,12 +51,25 @@ export const PaymentResultScreen: React.FC = () => {
       return;
     }
 
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/payment-status`);
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/payment-status`, {
+        headers:authService.getCustomerAuthHeaders(),cache:'no-store',signal:controller.signal
+      });
+      if (controller.signal.aborted) return;
+      if (res.status === 401 || res.status === 404) {
+        setError(language === 'uz' ? 'To‘lovni tekshirish uchun xarid qilgan hisobingiz bilan SAHAR.UZ botida “Buyurtmalarim”ni oching.' :
+          'Откройте «Мои заказы» в боте SAHAR.UZ с того же аккаунта, с которого вы оформили заказ.');
+        return;
+      }
       const json: PaymentStatusResponse = await res.json();
+      if (controller.signal.aborted) return;
       if (json.success) {
+        setError(null);
         setData(json);
-        if (json.paymentStatus === 'PAID') {
+        if (json.paymentStatus === 'PAID' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           try {
             confetti({
               particleCount: 100,
@@ -74,26 +89,30 @@ export const PaymentResultScreen: React.FC = () => {
         );
       }
     } catch (e: any) {
-      setError(e?.message || 'Server xatoligi');
+      if (!controller.signal.aborted) setError(language === 'uz' ? 'Aloqani tekshiring.' : 'Проверьте подключение.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
+    setPollCount(0);
+    setData(null);
+    setLoading(true);
     checkStatus();
+    return () => active.current?.abort();
   }, [orderId]);
 
-  // Polling mechanism if status is still pending (waits for webhook processing up to 3 times)
+  // Schedule the next check only after the last one completes.
   useEffect(() => {
-    if (data?.paymentStatus === 'PENDING' && pollCount < 4) {
+    if (!loading && !error && data && ['PENDING','PROCESSING'].includes(data.paymentStatus) && pollCount < 4) {
       const timer = setTimeout(() => {
         setPollCount((prev) => prev + 1);
         checkStatus();
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [data?.paymentStatus, pollCount]);
+  }, [data, loading, error]);
 
   if (loading) {
     return (
@@ -127,21 +146,22 @@ export const PaymentResultScreen: React.FC = () => {
   }
 
   const isPaid = data.paymentStatus === 'PAID';
-  const isFailed = data.paymentStatus === 'FAILED' || data.paymentStatus === 'CANCELLED';
-  const isPending = data.paymentStatus === 'PENDING';
+  const isFailed = ['FAILED','CANCELLED','EXPIRED'].includes(data.paymentStatus);
+  const isPending = ['PENDING','PROCESSING'].includes(data.paymentStatus);
+  const otherStatus = paymentLabel(data.paymentStatus,language === 'uz');
 
   return (
     <div className="min-h-screen bg-stone-50 py-8 px-4 flex flex-col items-center justify-center">
       <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-stone-200 text-center animate-in fade-in zoom-in duration-200">
         {/* Status Icon */}
         {isPaid && (
-          <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 border-4 border-emerald-100 flex items-center justify-center mx-auto mb-4 shadow-sm animate-bounce">
+          <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 border-4 border-emerald-100 flex items-center justify-center mx-auto mb-4 shadow-sm motion-safe:animate-in motion-safe:zoom-in-75">
             <CheckCircle2 className="w-10 h-10" />
           </div>
         )}
 
         {isPending && (
-          <div className="w-20 h-20 rounded-full bg-amber-50 text-amber-600 border-4 border-amber-100 flex items-center justify-center mx-auto mb-4 shadow-sm animate-pulse">
+          <div className="w-20 h-20 rounded-full bg-amber-50 text-amber-600 border-4 border-amber-100 flex items-center justify-center mx-auto mb-4 shadow-sm motion-safe:animate-pulse">
             <Clock className="w-10 h-10" />
           </div>
         )}
@@ -154,6 +174,7 @@ export const PaymentResultScreen: React.FC = () => {
 
         {/* Title & Subtitle */}
         <h1 className="text-xl sm:text-2xl font-black text-stone-900 font-heading mb-1">
+          {!isPaid && !isFailed && !isPending && otherStatus}
           {isPaid && (language === 'uz' ? 'To‘lov muvaffaqiyatli!' : 'Оплата прошла успешно!')}
           {isPending && (language === 'uz' ? 'To‘lov tekshirilmoqda...' : 'Оплата проверяется...')}
           {isFailed && (language === 'uz' ? 'To‘lov amalga oshmadi' : 'Оплата не удалась')}
@@ -162,27 +183,27 @@ export const PaymentResultScreen: React.FC = () => {
         <p className="text-xs text-stone-500 mb-6 max-w-sm mx-auto">
           {isPaid &&
             (language === 'uz'
-              ? 'Xaridingiz uchun rahmat! Buyurtmangiz yuborildi. Operatorimiz uni ko‘rib chiqishi kutilmoqda.'
-              : 'Спасибо за покупку! Ваш заказ отправлен. Ожидается рассмотрение оператором.')}
+              ? 'Xaridingiz uchun rahmat! Buyurtma holatini quyida tekshirishingiz mumkin.'
+              : 'Спасибо за покупку! Ниже можно проверить статус заказа.')}
           {isPending &&
             (language === 'uz'
               ? 'Bank yoki to‘lov shlyuzidan javob kutilmoqda. Agar to‘lov qilgan bo‘lsangiz bir oz kuting.'
               : 'Ожидается подтверждение от платежной системы. Пожалуйста, подождите.')}
           {isFailed &&
             (language === 'uz'
-              ? 'To‘lov amalga oshirilmadi. Iltimos boshqa to‘lov usulini tanlab qayta urinib ko‘ring.'
-              : 'Платеж не прошел. Пожалуйста, попробуйте другой способ оплаты.')}
+              ? 'To‘lov amalga oshirilmadi. Buyurtmangizni tekshiring yoki operatorga murojaat qiling.'
+              : 'Платеж не прошел. Проверьте заказ или свяжитесь с оператором.')}
         </p>
 
         {/* Official Electronic Receipt Card */}
         <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200 text-left space-y-2.5 mb-6">
-          <div className="flex items-center justify-between border-b border-stone-200 pb-2">
+          <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-2">
             <span className="text-xs font-bold text-stone-700 flex items-center gap-1.5">
               <Receipt className="w-3.5 h-3.5 text-stone-500" />
-              <span>{language === 'uz' ? 'Elektron chek' : 'Электронный чек'}</span>
+              <span>{language === 'uz' ? 'To‘lov tafsilotlari' : 'Детали платежа'}</span>
             </span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold text-right ${
                 isPaid
                   ? 'bg-emerald-100 text-emerald-800'
                   : isPending
@@ -190,7 +211,7 @@ export const PaymentResultScreen: React.FC = () => {
                   : 'bg-red-100 text-red-800'
               }`}
             >
-              {data.paymentStatus}
+              {otherStatus}
             </span>
           </div>
 
@@ -204,12 +225,12 @@ export const PaymentResultScreen: React.FC = () => {
           <div className="flex justify-between text-xs text-stone-600">
             <span>{language === 'uz' ? 'To‘lov usuli:' : 'Способ оплаты:'}</span>
             <span className="font-bold text-stone-900 uppercase">
-              {data.provider || provider || 'CLICK'}
+              {data.provider || '—'}
             </span>
           </div>
 
           <div className="flex justify-between text-xs text-stone-600">
-            <span>{language === 'uz' ? 'To‘langan summa:' : 'Сумма оплаты:'}</span>
+            <span>{language === 'uz' ? 'Buyurtma summasi:' : 'Сумма заказа:'}</span>
             <span className="font-black text-stone-900 text-sm font-heading">
               {formatMoney(data.amount)}
             </span>
@@ -220,14 +241,14 @@ export const PaymentResultScreen: React.FC = () => {
             <span className="text-stone-700">
               {data.paidAt
                 ? new Date(data.paidAt).toLocaleString('uz-UZ')
-                : new Date().toLocaleString('uz-UZ')}
+                : '—'}
             </span>
           </div>
         </div>
 
         {/* Action Buttons */}
         <div className="space-y-2.5">
-          {isPaid && (
+          {!isPending && (
             <button
               onClick={() => navigate('order_confirmation', { orderId: data.orderId })}
               className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
@@ -247,18 +268,6 @@ export const PaymentResultScreen: React.FC = () => {
             >
               <RotateCcw className="w-4 h-4" />
               <span>{language === 'uz' ? 'Qayta tekshirish' : 'Проверить снова'}</span>
-            </button>
-          )}
-
-          {isFailed && (
-            <button
-              onClick={() => navigate('checkout')}
-              className="w-full h-12 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>
-                {language === 'uz' ? 'Boshqa to‘lov usulini tanlash' : 'Выбрать другой способ'}
-              </span>
             </button>
           )}
 

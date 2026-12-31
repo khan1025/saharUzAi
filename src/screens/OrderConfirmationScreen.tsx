@@ -1,3 +1,4 @@
+import { paymentLabel } from '../utils/paymentLabel';
 import { exactOrder } from '../utils/storeBasket';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
@@ -363,13 +364,12 @@ export const OrderConfirmationScreen: React.FC = () => {
   const deliveryTime = currentOrder.estimatedDeliveryTime || currentOrder.deliveryTimeSlot ||
     currentOrder.deliverySlotLabel || (language === 'uz' ? 'Vaqt aniqlanmoqda' : 'Время уточняется');
 
-  const paymentMethodDisplay = (() => {
-    const method = (currentOrder.payment_method || (currentOrder as any).paymentMethod || '').toLowerCase();
-    if (method.includes('click')) return 'Click orqali to‘lov';
-    if (method.includes('payme')) return 'Payme orqali to‘lov';
-    if (method.includes('card')) return 'Karta orqali (kuryer terminalida)';
-    return 'Naqd pulda (eshikda qabul qilinganda)';
-  })();
+  const method = String(currentOrder.payment_method || currentOrder.paymentMethod || '').toLowerCase();
+  const online = ['click','payme','xazna','paynet'].includes(method);
+  const paymentMethodDisplay = online ? method.toUpperCase() : method.includes('card')
+    ? (language === 'uz' ? 'Kuryer terminalida' : 'Картой у курьера')
+    : (language === 'uz' ? 'Naqd pulda' : 'Наличными');
+  const paymentState = currentOrder.payment_status || currentOrder.paymentStatus;
 
   const statusObj = formatOrderStatus(currentOrder.status || 'Yangi', language);
   const items = Array.isArray(currentOrder.items) ? currentOrder.items : [];
@@ -544,7 +544,11 @@ export const OrderConfirmationScreen: React.FC = () => {
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
               <div>
                 <span className="font-bold text-stone-900">{paymentMethodDisplay}</span>
-                <span className="text-[10px] text-stone-400 block">To‘lov usuli</span>
+                <span role="status" className="text-xs text-stone-600 block">
+                  {online || String(paymentState).toUpperCase() === 'PAID'
+                    ? paymentLabel(paymentState,language === 'uz')
+                    : language === 'uz' ? 'Qabul qilganda to‘lash' : 'Оплата при получении'}
+                </span>
               </div>
             </div>
           </div>

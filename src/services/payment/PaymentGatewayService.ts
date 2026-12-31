@@ -7,7 +7,20 @@ import { XaznaPaymentProvider } from './XaznaPaymentProvider';
 import { PaynetPaymentProvider } from './PaynetPaymentProvider';
 import { superAdminNotificationEngine } from '../../server/superAdminNotificationEngine';
 
+const credentials = {
+  CLICK:['CLICK_SERVICE_ID','CLICK_MERCHANT_ID','CLICK_SECRET_KEY'],
+  PAYME:['PAYME_MERCHANT_ID','PAYME_KEY'],
+  PAYNET:['PAYNET_MERCHANT_ID','PAYNET_SECRET'],
+  XAZNA:['XAZNA_MERCHANT_ID','XAZNA_PASSWORD']
+} as const;
+
 export class PaymentGatewayService {
+  public onlineMethods() {
+    return (Object.keys(credentials) as (keyof typeof credentials)[])
+      .filter(code => this.isPaymentEnabled() && this.isProviderEnabled(code))
+      .map(code => code.toLowerCase());
+  }
+
   private providers: Map<PaymentProviderType, IPaymentProvider> = new Map();
 
   constructor() {
@@ -43,6 +56,9 @@ export class PaymentGatewayService {
     if (process.env?.PAYMENT_ENABLED === 'false') {
       return false;
     }
+    if (process.env.PAYMENT_ENV === 'test_bypass') return false;
+    if (provider === 'MANUAL' || !Object.hasOwn(credentials,provider)) return false;
+    if (!credentials[provider].every(key => process.env[key]?.trim() && process.env[key]?.trim() !== key)) return false;
     const envKey = `${provider}_ENABLED`;
     const envVal = process.env?.[envKey];
     if (envVal !== undefined) {
@@ -318,7 +334,8 @@ export class PaymentGatewayService {
     }
 
     // 4. Amount Verification (against DB order total)
-    if (reportedAmount && Math.abs(reportedAmount - order.total) > 1) {
+    if ((provider === 'CLICK' && (!Number.isFinite(reportedAmount) || reportedAmount !== order.total || order.total <= 0)) ||
+        (provider !== 'CLICK' && reportedAmount && Math.abs(reportedAmount - order.total) > 1)) {
       this.log('payment_amount_mismatch', {
         orderTotal: order.total,
         reportedAmount,
@@ -504,7 +521,7 @@ export class PaymentGatewayService {
     orderId: string;
     orderNumber?: string;
     orderStatus: string;
-    paymentStatus: PaymentStatus;
+    paymentStatus: PaymentStatus | 'PARTIALLY_REFUNDED' | 'PARTIALLY_PAID';
     provider?: PaymentProviderType;
     amount: number;
     paidAt?: string;
@@ -522,12 +539,10 @@ export class PaymentGatewayService {
 
     const payment = db.getPaymentsByOrderId(orderId)[0] || (order.payment_id ? db.getPaymentById(order.payment_id) : undefined);
 
-    let status: PaymentStatus = 'PENDING';
-    if (order.payment_status === 'PAID') {
-      status = 'PAID';
-    } else if (payment) {
-      status = payment.status;
-    }
+    const status = order.payment_status === 'REFUNDED' || order.payment_status === 'FAILED'
+        || order.payment_status === 'PAID' || order.payment_status === 'PARTIALLY_REFUNDED'
+        || order.payment_status === 'PARTIALLY_PAID'
+      ? order.payment_status : payment?.status || 'PENDING';
 
     return {
       orderId: order.id,

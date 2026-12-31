@@ -68,6 +68,15 @@ export const CheckoutScreen: React.FC = () => {
   const [customerName, setCustomerName] = useState(customer.name || '');
   const [customerPhone, setCustomerPhone] = useState(customer.phone || '+998 ');
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('standard');
+  const [onlineMethods,setOnlineMethods] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/payments/methods',{signal:controller.signal,cache:'no-store'})
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (Array.isArray(data?.methods)) setOnlineMethods(data.methods); })
+      .catch(() => {}); // Payment on delivery remains available offline.
+    return () => controller.abort();
+  },[]);
   const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'click' | 'payme' | 'xazna' | 'paynet' | 'card'>('cash_on_delivery');
   const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<DeliverySlot | null>(null);
@@ -679,7 +688,7 @@ export const CheckoutScreen: React.FC = () => {
       // Launch celebratory confetti and tactile haptic feedback
       haptic.notification('success');
       try {
-        confetti({
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti({
           particleCount: 80,
           spread: 70,
           origin: { y: 0.6 },
@@ -695,16 +704,12 @@ export const CheckoutScreen: React.FC = () => {
         setIsRedirectingToPayment(true);
         try {
           const providerCode = paymentMethod.toUpperCase();
-          const returnUrl = `${window.location.origin}/payment/result?orderId=${createdOrder.id}&provider=${providerCode}`;
-
           const payRes = await fetch('/api/payments/create', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: authService.getCustomerAuthHeaders(),
             body: JSON.stringify({
               orderId: createdOrder.id,
               provider: providerCode,
-              customerId: customer.id,
-              returnUrl,
             }),
           }).then((r) => r.json());
 
@@ -719,6 +724,9 @@ export const CheckoutScreen: React.FC = () => {
             // Open via Telegram WebApp if available, else redirect current window
             if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp?.openLink) {
               (window as any).Telegram.WebApp.openLink(payRes.redirectUrl);
+              setIsSubmitting(false);
+              isSubmittingRef.current = false;
+              navigate('order_confirmation',{orderId:createdOrder.id,placedNow:true});
             } else {
               window.location.href = payRes.redirectUrl;
             }
@@ -736,7 +744,7 @@ export const CheckoutScreen: React.FC = () => {
             showToast(userFriendlyMsg, 'info');
           }
         } catch (payErr: any) {
-          console.warn('[ONLINE_PAYMENT_INITIATION_ERROR]', payErr);
+          showToast(language === 'uz' ? 'Buyurtma saqlandi. To‘lov tasdiqlanmadi. Buyurtmalarimdan tekshiring.' : 'Заказ сохранён. Проверьте оплату в разделе заказов.', 'warning');
         } finally {
           setIsRedirectingToPayment(false);
         }
@@ -1376,7 +1384,8 @@ export const CheckoutScreen: React.FC = () => {
               <div className="text-[9px] text-stone-400">Eshikda qabul qilinganda</div>
             </button>
 
-            <button
+            {onlineMethods.includes('click') && (
+              <button
               type="button"
               onClick={() => setPaymentMethod('click')}
               className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${
@@ -1398,8 +1407,10 @@ export const CheckoutScreen: React.FC = () => {
               <div className="text-[11px] font-bold mt-2 leading-tight">Click orqali</div>
               <div className="text-[9px] text-stone-400">Ilova orqali tezkor</div>
             </button>
+            )}
 
-            <button
+            {onlineMethods.includes('payme') && (
+              <button
               type="button"
               onClick={() => setPaymentMethod('payme')}
               className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${
@@ -1421,8 +1432,10 @@ export const CheckoutScreen: React.FC = () => {
               <div className="text-[11px] font-bold mt-2 leading-tight">Payme orqali</div>
               <div className="text-[9px] text-stone-400">Hamyon yoki karta</div>
             </button>
+            )}
 
-            <button
+            {onlineMethods.includes('xazna') && (
+              <button
               type="button"
               onClick={() => setPaymentMethod('xazna')}
               className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${
@@ -1444,8 +1457,10 @@ export const CheckoutScreen: React.FC = () => {
               <div className="text-[11px] font-bold mt-2 leading-tight">Xazna orqali</div>
               <div className="text-[9px] text-stone-400">Tezkor to‘lov shlyuzi</div>
             </button>
+            )}
 
-            <button
+            {onlineMethods.includes('paynet') && (
+              <button
               type="button"
               onClick={() => setPaymentMethod('paynet')}
               className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${
@@ -1467,6 +1482,7 @@ export const CheckoutScreen: React.FC = () => {
               <div className="text-[11px] font-bold mt-2 leading-tight">Paynet orqali</div>
               <div className="text-[9px] text-stone-400">Milliy to‘lov tizimi</div>
             </button>
+            )}
 
             <button
               type="button"

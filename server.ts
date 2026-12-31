@@ -12379,6 +12379,12 @@ export async function startServer() {
         return;
       }
 
+      const onlineMethod = String(paymentMethod || payment_method || '').toLowerCase();
+      if (['click','payme','paynet','xazna'].includes(onlineMethod) &&
+          !paymentGateway.onlineMethods().includes(onlineMethod)) {
+        return res.status(409).json({success:false,error:'Bu to‘lov usuli vaqtincha ishlamayapti. Boshqa usulni tanlang.'});
+      }
+
       const rawPhone = customerPhone || phone || '';
       console.log('[ORDER_CREATE_STARTED]', {
         customerId: customerId || userId,
@@ -14640,7 +14646,7 @@ Result: FAILED (${err?.message || 'Server error'})
     let courier;
     if (init && token) {
       const verified = validateTelegramInitData(init, token);
-      if (verified.valid && verified.user?.id) courier = db.getCourierByTelegramId(verified.user.id);
+      if (verified.valid && !verified.isStale && verified.authDate && verified.user?.id) courier = db.getCourierByTelegramId(verified.user.id);
     } else if (session.valid && session.user && normalizeRole(session.user.role) === 'courier') {
       courier = db.getCourierById(session.user.id) || db.getCourierByTelegramId(session.user.id);
     }
@@ -27745,10 +27751,36 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   // --- Production Payment Gateway Suite (Click, Payme, Xazna, Paynet) ---
   // ===============================================================
 
+  app.get('/api/payments/methods', (_req: Request, res: Response) => {
+    res.set('Cache-Control','no-store').json({methods:paymentGateway.onlineMethods()});
+  });
+
+  // Bind customer payment operations to verified credentials, never a client-supplied ID.
+  function paymentOwner(req:Request,res:Response,order?:Order) {
+    res.set('Cache-Control','no-store');
+    const init = extractTelegramInitData(req);
+    const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+    const tg = init && token ? validateTelegramInitData(init,token) : undefined;
+    const session = verifyCustomerSessionToken(getCustomerSessionToken(req));
+    const tgId = tg?.valid && !tg.isStale && tg.authDate && tg.user?.id ? String(tg.user.id) : '';
+    const customerId = tgId ? db.getCustomerByTelegramId(tgId)?.id
+      : !init && session.valid ? session.customerId : undefined;
+    if (!customerId && !tgId) {
+      res.status(401).json({success:false,error:'Mijoz hisobiga qayta kiring'});
+      return false;
+    }
+    const owner = order?.customer_id || order?.customerId;
+    if (!order || !owner || owner !== customerId) {
+      res.status(404).json({success:false,error:'Buyurtma topilmadi'});
+      return false;
+    }
+    return true;
+  }
+
   // 1. Create Payment Session (Checkout)
   app.post('/api/payments/create', async (req: Request, res: Response) => {
     try {
-      const { orderId, provider, customerId, returnUrl } = req.body;
+      const { orderId, provider } = req.body;
       if (!orderId || !provider) {
         return res.status(400).json({
           success: false,
@@ -27771,11 +27803,23 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
         }
       }
 
+      if (!initialOrderCheck || initialOrderCheck.id !== orderId) {
+        return res.status(404).json({success:false,error:'Buyurtma topilmadi'});
+      }
+      if (!paymentOwner(req,res,initialOrderCheck)) return;
+      if (!paymentGateway.onlineMethods().includes(normalizedProvider.toLowerCase()) ||
+          String(initialOrderCheck.payment_method || initialOrderCheck.paymentMethod).toUpperCase() !== normalizedProvider) {
+        return res.status(409).json({success:false,error:'To‘lov usulini tekshiring'});
+      }
+      const returnBase = vpsOrigin() || process.env.TELEGRAM_WEBAPP_URL || process.env.APP_URL;
+      const returnUrl = new URL('/payment/result',returnBase || `${req.protocol}://${req.get('host')}`);
+      returnUrl.searchParams.set('orderId',initialOrderCheck.id);
+      returnUrl.searchParams.set('provider',normalizedProvider);
       const result = await paymentGateway.createPaymentSession({
-        orderId: String(orderId),
+        orderId: initialOrderCheck.id,
         provider: normalizedProvider,
-        customerId: customerId ? String(customerId) : undefined,
-        returnUrl: returnUrl ? String(returnUrl) : undefined,
+        customerId: initialOrderCheck.customer_id || initialOrderCheck.customerId,
+        returnUrl: returnUrl.toString(),
       });
 
       if (!result.success) {
@@ -27796,7 +27840,9 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   app.get('/api/orders/:id/payment-status', (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      const statusInfo = paymentGateway.getOrderPaymentStatus(id);
+      const order = db.getOrderById(id);
+      if (!paymentOwner(req,res,order)) return;
+      const statusInfo = paymentGateway.getOrderPaymentStatus(order!.id);
       res.json({ success: true, ...statusInfo });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
@@ -27811,7 +27857,9 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
       if (!payment) {
         return res.status(404).json({ success: false, error: 'To‘lov topilmadi' });
       }
-      res.json({ success: true, payment });
+      if (!paymentOwner(req,res,db.getOrderById(payment.order_id))) return;
+      const {id:paymentId,order_id,amount,status,provider,paid_at} = payment;
+      res.json({success:true,payment:{id:paymentId,order_id,amount,status,provider,paid_at}});
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }
@@ -27821,6 +27869,9 @@ Faqat valid JSON qaytaring, boshqa hech qanday izoh qo‘shmang.`;
   const handleClickCallback = async (req: Request, res: Response) => {
     try {
       const result = await paymentGateway.handleProviderCallback('CLICK', req.body, req.headers, req.query);
+      if (!result.success && !result.rawResponse?.error) {
+        return res.json({error:-1,error_note:'Payment rejected'});
+      }
       res.json(result.rawResponse || { error: 0, error_note: 'Success' });
     } catch (err: any) {
       console.error('[CLICK_CALLBACK_ERROR]', err);
