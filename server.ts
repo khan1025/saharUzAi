@@ -1027,14 +1027,11 @@ export async function startServer() {
     };
   };
 
-  app.get('/health', (_req: Request, res: Response) => {
-    const data = getSystemHealthData();
-    res.status(data.database === 'ok' ? 200 : 503).json(data);
-  });
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    const data = getSystemHealthData();
-    res.status(data.database === 'ok' ? 200 : 503).json(data);
+  // Detailed storage and bot telemetry is available only via /api/reliability/status.
+  app.get(['/health','/api/health'], (_req: Request, res: Response) => {
+    const {status,service,database,backend,memory,timestamp} = getSystemHealthData();
+    res.set('Cache-Control','no-store').status(database === 'ok' ? 200 : 503)
+      .json({status,service,database,backend,memory,timestamp});
   });
 
   // Readiness Probe (/ready & /api/ready) for Kubernetes / Cloud Run / Docker container routing

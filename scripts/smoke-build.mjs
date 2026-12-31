@@ -24,7 +24,12 @@ if(!process.env.SAHAR_SMOKE_CHILD){
   const res=await fetch('http://127.0.0.1:'+server.address().port+'/ready');
   assert.equal(res.status,200);
   assert.equal((await res.json()).ready,true);
-  for(const [method,path] of [['GET','telegram/bot-info'],['GET','telegram/webhook-info'],['GET','telegram/polling-status'],['GET','telegram/health'],['GET','inbound-receipts'],['GET','reliability/logs'],['POST','reliability/backups/create'],
+  for(const path of ['/health','/api/health']){
+    const health=await fetch('http://127.0.0.1:'+server.address().port+path);
+    assert.equal(health.status,200);
+    assert.deepEqual(Object.keys(await health.json()).sort(),['backend','database','memory','service','status','timestamp']);
+  }
+  for(const [method,path] of [['GET','reliability/status'],['GET','telegram/bot-info'],['GET','telegram/webhook-info'],['GET','telegram/polling-status'],['GET','telegram/health'],['GET','inbound-receipts'],['GET','reliability/logs'],['POST','reliability/backups/create'],
     ['POST','database/sync'],['POST','database/migrate-to-firestore']]){
     const denied=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method});
     assert.equal(denied.status,401,path);
