@@ -989,13 +989,13 @@ html[data-nav69="open"] #root .glass61 nav>*{animation:enter69 .42s cubic-bezier
   clearTimeout(hover);hover=null
   const r=rail();if(!r)return
   stop();source=from;html.dataset.nav69='open';r.inert=false
-  if(!!mini()===full)r.querySelector('.collapse61').click()
+  if(!!mini()===full){const cb=r.querySelector('.collapse61');if(cb)cb.click();}
   locked=full;update()
  }
  let hover=null
  function later(){
   if(locked||timer)return
-  timer=setTimeout(()=>{timer=null;if(!locked&&!panel()&&!root.querySelector('dialog[open]'))close()},500)
+  timer=setTimeout(()=>{timer=null;if(!locked&&!panel()&&!root.querySelector('dialog[open]'))close()},360)
  }
  function sync(){html.dataset.touch69=innerWidth<1024?'yes':(mouse||mq.matches?'no':'yes');close()}
  function cancelHover(){clearTimeout(hover);hover=null}
@@ -1016,7 +1016,7 @@ html[data-nav69="open"] #root .glass61 nav>*{animation:enter69 .42s cubic-bezier
  edge.addEventListener('pointerenter',detect)
  document.addEventListener('pointerover',e=>{if(e.target.closest?.('.rail,#sahar64-panel'))stop()},true)
  document.addEventListener('pointerout',e=>{
-  if(e.target.closest?.('.rail,#sahar64-panel')&&!e.relatedTarget?.closest?.('.rail,#sahar64-panel,#nav69-edge'))later()
+  if(e.target.closest?.('.rail,#sahar64-panel')&&!e.relatedTarget?.closest?.('.rail,#sahar64-panel,#nav69-edge')){if(mouse||html.dataset.touch69==='no')locked=false;later()}
  },true)
  function leave(){cancelHover();if(shown())later()}
  window.addEventListener('blur',leave)
@@ -1037,7 +1037,7 @@ html[data-nav69="open"] #root .glass61 nav>*{animation:enter69 .42s cubic-bezier
    else{open(true,b);if(e.detail===0)rail().querySelector('.collapse61').focus()}
    return
   }
-  if(b.matches('.collapse61')){locked=!!mini();stop();return}
+  if(b.matches('.collapse61')){stop();return}
   if(b.closest('.chat61')&&b.hasAttribute('title')){close();return}
   if(!b.closest('.rail'))return
   if(b.matches('.closeNav')){close(true);return}
@@ -1258,4 +1258,59 @@ panel.addEventListener('click',async e=>{
 })
 const b=document.createElement('button');b.textContent='Server';b.setAttribute('aria-label','Server sinxronizatsiyasi');b.style.cssText='position:fixed;right:12px;bottom:85px;z-index:9998;border:1px solid #aaa;border-radius:12px;padding:8px 12px;background:#fff;color:#222;cursor:pointer';b.onclick=()=>panel.showModal();document.body.append(panel,b);
 })();
-</script></body></html>
+</script>
+<style id="sahar-push-layout-fix">
+/* Auto-hide sidebar on mouse leave + synchronized push layout on enter, exit, and expand/collapse */
+#root .rail.glass61{
+  transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .26s ease,visibility .38s,width .38s cubic-bezier(.22,1,.36,1),padding .38s cubic-bezier(.22,1,.36,1)!important;
+  will-change:transform,width;
+}
+#root .glass61 nav>*{animation:none!important}
+html[data-touch69="no"][data-nav69="closed"] #nav69-edge{
+  pointer-events:auto!important;
+  top:64px!important;
+  width:20px!important;
+}
+@media(min-width:768px){
+  html[data-nav69="open"] #root>div{--side:282px!important}
+  html[data-nav69="open"] #root>div.mini61{--side:76px!important}
+  html[data-nav69="closed"] #root>div,
+  html[data-nav69="closed"] #root>div.mini61{--side:0px!important}
+  #root main{
+    margin-left:var(--side)!important;
+    width:auto!important;
+    min-width:0!important;
+    transition:margin-left .38s cubic-bezier(.22,1,.36,1)!important;
+  }
+  #root .pos{
+    left:var(--side)!important;
+    right:0!important;
+    width:auto!important;
+    transition:left .38s cubic-bezier(.22,1,.36,1)!important;
+  }
+  html[data-nav69="open"] #nav69-back{
+    opacity:0!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+  }
+}
+@media(max-width:767px){
+  html,body,#root{overflow-x:hidden!important}
+  #root>div,#root>div.mini61{--side:0px!important;--push69:0px}
+  html[data-nav69="open"] #root>div{--push69:min(282px,calc(100vw - 44px))}
+  html[data-nav69="open"] #root>div.mini61{--push69:76px}
+  #root main,#root .pos{
+    margin-left:0!important;
+    transform:translateX(var(--push69,0px))!important;
+    transition:transform .38s cubic-bezier(.22,1,.36,1)!important;
+    will-change:transform;
+  }
+  #nav69-back{
+    transition:opacity .32s ease,visibility .32s ease!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #root .rail.glass61,#root main,#root .pos{transition:none!important}
+}
+</style>
+</body></html>
