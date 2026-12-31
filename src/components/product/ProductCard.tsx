@@ -1,3 +1,4 @@
+import { storePhotos } from '../../utils/storePhotos';
 import React from 'react';
 import { Heart, Plus, Minus, Trash2, ShoppingBag, Package, Star, ChevronRight } from 'lucide-react';
 import { Product } from '../../types';
@@ -27,7 +28,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, layout = 'gri
   const atLimit = quantity + 1 > Math.min(product.stock_quantity ?? 99, product.stockQuantity ?? 99, 99);
   const choose = options || weighted;
   const unavailable = uz ? 'Mavjud emas' : 'Нет в наличии';
-  const photo = first?.image || (product.image_verification_status !== 'MISSING' ? product.image || product.images?.[0] : undefined);
+  const photo = storePhotos(product, first?.image)[0];
   return (
     <article id={`product-card-${product.id}`} className={`sahar-card group ${layout === 'horizontal' ? 'sahar-row' : ''}`}>
       <div className="sahar-photo">

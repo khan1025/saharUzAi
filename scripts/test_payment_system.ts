@@ -29,6 +29,7 @@ async function runPaymentTests() {
 
   // Set test environment
   process.env.PAYMENT_ENV = 'test';
+  for (const name of ['PAYMENT','CLICK','PAYME','XAZNA','PAYNET']) process.env[name+'_ENABLED'] = 'true';
   process.env.CLICK_SECRET_KEY = 'test_click_secret';
   process.env.CLICK_SERVICE_ID = '12345';
   process.env.CLICK_MERCHANT_ID = '67890';
@@ -163,6 +164,22 @@ async function runPaymentTests() {
     provider: 'CLICK',
   });
   assert(blockedPayment.status === 'PAID' && blockedPayment.success === false, 'Cannot create new payment for already PAID order');
+  const courierId = 'test-courier';
+  db.saveCourier({id:courierId,fullName:'Sinov',status:'ONLINE',branch_id:db.getDefaultBranchId()} as any);
+  const actor = {id:'test-operator',name:'Sinov',role:'admin'};
+  assert(db.assignCourierToOrder(testOrderId,courierId,actor).success, 'Paid order assigned');
+  assert(!db.courierMarkDelivered(testOrderId,courierId).success,'Cannot deliver before departure');
+  assert(db.courierAcceptOrder(testOrderId,courierId).success,'Courier accepts');
+  assert(!db.courierStartDelivery(testOrderId,courierId).success,'Cannot depart before pickup');
+  assert(db.courierArriveStore(testOrderId,courierId).success,'Courier arrives at store');
+  assert(db.courierPickUpOrder(testOrderId,courierId).success,'Courier picks up');
+  assert(db.courierStartDelivery(testOrderId,courierId).success,'Courier departs');
+  assert(!db.courierMarkDelivered(testOrderId,'other').success,'Other courier blocked');
+  assert(db.courierArriveCustomer(testOrderId,courierId).success,'Courier arrives at address');
+  assert(db.courierMarkDelivered(testOrderId,courierId).success,'Courier delivers');
+  assert(!db.courierMarkDelivered(testOrderId,courierId).success,'Repeat delivery blocked');
+  assert(db.getOrderById(testOrderId)?.payment_status === 'PAID' &&
+    db.getCourierById(courierId)?.statistics?.today?.delivered===1,'Payment retained, delivery counted once');
 
   console.log('\n--- TEST GROUP 5: WRONG AMOUNT REJECTION ---');
   const seeded2 = db.insertOrder(

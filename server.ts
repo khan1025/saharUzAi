@@ -14440,7 +14440,12 @@ Result: FAILED (${err?.message || 'Server error'})
   // Courier: Get Available Orders in Pool (Branch-isolated)
   app.get('/api/courier/orders/available', (req: Request, res: Response) => {
     try {
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const scope = deliveryReadScope(req);
+      if (!scope) {
+        res.status(401).json({success:false,error:'Kuryer hisobiga kiring'});
+        return;
+      }
+      const { courier, authUser, idorViolation } = scope;
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer buyurtmalariga kirish taqiqlangan' });
         return;
@@ -14464,7 +14469,12 @@ Result: FAILED (${err?.message || 'Server error'})
   // Courier: Get Active Orders & Queue (Branch-isolated)
   app.get('/api/courier/orders/active', (req: Request, res: Response) => {
     try {
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const scope = deliveryReadScope(req);
+      if (!scope) {
+        res.status(401).json({success:false,error:'Kuryer hisobiga kiring'});
+        return;
+      }
+      const { courier, authUser, idorViolation } = scope;
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer buyurtmalariga kirish taqiqlangan' });
         return;
@@ -14503,7 +14513,12 @@ Result: FAILED (${err?.message || 'Server error'})
   // Courier: Get Assigned Orders & Available Orders (Branch-isolated)
   app.get('/api/courier/my-orders', (req: Request, res: Response) => {
     try {
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const scope = deliveryReadScope(req);
+      if (!scope) {
+        res.status(401).json({success:false,error:'Kuryer hisobiga kiring'});
+        return;
+      }
+      const { courier, authUser, idorViolation } = scope;
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer buyurtmalariga kirish taqiqlangan' });
         return;
@@ -14606,16 +14621,49 @@ Result: FAILED (${err?.message || 'Server error'})
     }
   });
 
+  function deliveryReadScope(req: Request) {
+    const courier = deliveryActor(req);
+    if (courier) {
+      const ids = [req.query.courierId,req.query.courier_id,req.headers['x-courier-id']];
+      return {courier,authUser:undefined,idorViolation:ids.some(id => id && id !== courier.id)};
+    }
+    const session = validateSessionToken(getAuthToken(req));
+    if (!session.valid || !session.user || normalizeRole(session.user.role) === 'courier') return;
+    return resolveCourierContext(req);
+  }
+
+  // Only a verified Mini App identity or a signed-in courier may change delivery stages.
+  function deliveryActor(req: Request) {
+    const init = extractTelegramInitData(req);
+    const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+    const session = validateSessionToken(getAuthToken(req));
+    let courier;
+    if (init && token) {
+      const verified = validateTelegramInitData(init, token);
+      if (verified.valid && verified.user?.id) courier = db.getCourierByTelegramId(verified.user.id);
+    } else if (session.valid && session.user && normalizeRole(session.user.role) === 'courier') {
+      courier = db.getCourierById(session.user.id) || db.getCourierByTelegramId(session.user.id);
+    }
+    if (!courier || courier.status === 'SUSPENDED' || courier.status === 'inactive' ||
+        (courier.verification_status && courier.verification_status !== 'ACTIVE')) return undefined;
+    return courier;
+  }
+
   // Courier: Accept Order (Concurrency & Branch Isolated)
   app.post('/api/courier/orders/:id/accept', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan buyurtma qabul qilish taqiqlangan' });
         return;
       }
-      const effectiveCourierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const effectiveCourierId = courier.id;
 
       if (!effectiveCourierId) {
         res.status(401).json({ success: false, error: 'Kuryer aniqlanmadi' });
@@ -14627,7 +14675,7 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
@@ -14679,12 +14727,17 @@ Result: FAILED (${err?.message || 'Server error'})
   app.post('/api/courier/orders/:id/start-delivery', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan amal bajarish taqiqlangan' });
         return;
       }
-      const effectiveCourierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const effectiveCourierId = courier.id;
 
       if (!effectiveCourierId) {
         res.status(401).json({ success: false, error: 'Kuryer aniqlanmadi' });
@@ -14696,7 +14749,7 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
@@ -14736,12 +14789,17 @@ Result: FAILED (${err?.message || 'Server error'})
   app.post('/api/courier/orders/:id/delivered', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan amal bajarish taqiqlangan' });
         return;
       }
-      const effectiveCourierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const effectiveCourierId = courier.id;
 
       if (!effectiveCourierId) {
         res.status(401).json({ success: false, error: 'Kuryer aniqlanmadi' });
@@ -14753,7 +14811,7 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
@@ -15424,7 +15482,12 @@ Result: FAILED (${err?.message || 'Server error'})
   app.post('/api/courier/orders/:id/arrive-store', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan amal bajarish taqiqlangan' });
         return;
@@ -15434,12 +15497,12 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
       }
-      const courierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const courierId = courier.id;
       const result = db.courierArriveStore(orderId, courierId);
       if (!result.success) {
         res.status(400).json(result);
@@ -15462,7 +15525,12 @@ Result: FAILED (${err?.message || 'Server error'})
   app.post('/api/courier/orders/:id/pickup', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan amal bajarish taqiqlangan' });
         return;
@@ -15472,12 +15540,12 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
       }
-      const courierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const courierId = courier.id;
       const result = db.courierPickUpOrder(orderId, courierId);
       if (!result.success) {
         res.status(400).json(result);
@@ -15502,7 +15570,12 @@ Result: FAILED (${err?.message || 'Server error'})
   app.post('/api/courier/orders/:id/arrive-customer', (req: Request, res: Response) => {
     try {
       const orderId = req.params.id;
-      const { courier, authUser, idorViolation } = resolveCourierContext(req);
+      const courier = deliveryActor(req);
+      if (!courier) {
+        res.status(401).json({success:false,error:'Telegram orqali kuryer sifatida qayta kiring'});
+        return;
+      }
+      const idorViolation = [req.body?.courierId, req.body?.courier_id].some(id => id && id !== courier.id);
       if (idorViolation) {
         res.status(403).json({ success: false, code: 'COURIER_IDOR_FORBIDDEN', error: 'Boshqa kuryer nomidan amal bajarish taqiqlangan' });
         return;
@@ -15512,12 +15585,12 @@ Result: FAILED (${err?.message || 'Server error'})
         res.status(404).json({ success: false, error: 'Buyurtma topilmadi' });
         return;
       }
-      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier, authUser });
+      const accessCheck = enforceCourierOrderBranchAccess(req, currentOrder, { courier });
       if (!accessCheck.allowed) {
         res.status(accessCheck.statusCode).json({ success: false, code: accessCheck.code, error: accessCheck.error });
         return;
       }
-      const courierId = courier?.id || authUser?.id || req.body.courierId || req.body.courier_id;
+      const courierId = courier.id;
       const result = db.courierArriveCustomer(orderId, courierId);
       if (!result.success) {
         res.status(400).json(result);

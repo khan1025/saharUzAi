@@ -1,3 +1,4 @@
+import { storePhotos } from '../utils/storePhotos';
 import { basketSavings, suggestForBasket } from '../utils/storeBasket';
 import { ProductCard } from '../components/product/ProductCard';
 import { toCanonicalStatus } from '../types';
@@ -224,7 +225,7 @@ export const CartScreen: React.FC = () => {
                 >
                   <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-stone-50 dark:bg-stone-800 shrink-0 flex items-center justify-center p-1">
                     <StoreImage
-                      src={item.variant?.image || product.image}
+                      src={storePhotos(product, item.variant?.image)[0]}
                       alt={title}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-contain"

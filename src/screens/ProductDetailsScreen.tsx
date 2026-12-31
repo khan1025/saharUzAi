@@ -1,3 +1,4 @@
+import { storePhotos } from '../utils/storePhotos';
 import { ProductGallery } from '../components/product/ProductGallery';
 import { canSellVariant, packInfo, storeOffer } from '../utils/storeOffer';
 import React, { useState, useMemo } from 'react';
@@ -201,8 +202,7 @@ export const ProductDetailsScreen: React.FC<ProductDetailsScreenProps> = ({
     addToCart(product, finalQty, activeVariant);
   };
 
-  const gallery = Array.from(new Set([activeVariant?.image, ...(product.image_verification_status === 'MISSING' ? [] : [product.image, ...(product.images ?? [])])]
-    .filter((src): src is string => typeof src === 'string' && !!src.trim())));
+  const gallery = storePhotos(product, activeVariant?.image);
   const categoryId = product.categoryId || product.category_id;
   const similarProducts = products.filter(p => categoryId && (p.categoryId || p.category_id) === categoryId
     && p.id !== product.id && !p.is_variant_child && !p.isVariantChild && p.is_active !== false && p.status !== 'archived'

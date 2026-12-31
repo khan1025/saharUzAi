@@ -9748,17 +9748,16 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi', statusCode: 404 };
 
     const order = this.db.orders[idx];
-    if (order.courier_id && order.courier_id !== courierId && order.courierId !== courierId) {
-      return { success: false, error: 'Ushbu buyurtma boshqa kuryerga biriktirilgan!', statusCode: 409 };
-    }
-
+    const assigned = order.courier_id || order.courierId;
     const courier = this.getCourierById(courierId);
-    if (courier && !this.isCourierAuthorizedForOrder(courier, order)) {
-      return {
-        success: false,
-        statusCode: 403,
-        error: 'Ruxsat cheklangan (403 Forbidden): kuryer ushbu buyurtma filialiga biriktirilmagan',
-      };
+    if (!courier || !this.isCourierAuthorizedForOrder(courier, order)) {
+      return { success: false, error: 'Kuryer yoki filial tasdiqlanmadi', statusCode: 403 };
+    }
+    if (assigned && assigned !== courierId) {
+      return { success: false, error: 'Buyurtma sizga biriktirilmagan', statusCode: 409 };
+    }
+    if (!['ASSIGNED_TO_COURIER', 'READY', 'READY_FOR_COURIER'].includes(toCanonicalStatus(order.status))) {
+      return { success: false, error: 'Buyurtma bosqichi o‘zgargan. Yangilang.', statusCode: 409 };
     }
     const now = new Date().toISOString();
     order.courier_id = courierId;
@@ -9821,18 +9820,17 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi', statusCode: 404 };
 
     const order = this.db.orders[idx];
-    if (order.courier_id && order.courier_id !== courierId && order.courierId !== courierId) {
-      return { success: false, error: 'Ushbu buyurtma boshqa kuryerga biriktirilgan!', statusCode: 409 };
-    }
+    const assigned = order.courier_id || order.courierId;
     const courierCheck = this.getCourierById(courierId);
-    if (courierCheck && !this.isCourierAuthorizedForOrder(courierCheck, order)) {
-      return {
-        success: false,
-        statusCode: 403,
-        error: 'Ruxsat cheklangan (403 Forbidden): kuryer ushbu buyurtma filialiga biriktirilmagan',
-      };
+    if (!courierCheck || !this.isCourierAuthorizedForOrder(courierCheck, order)) {
+      return { success: false, error: 'Kuryer yoki filial tasdiqlanmadi', statusCode: 403 };
     }
-
+    if (assigned !== courierId) {
+      return { success: false, error: 'Buyurtma sizga biriktirilmagan', statusCode: 409 };
+    }
+    if (!['PICKUP_CONFIRMED', 'PICKED_UP'].includes(toCanonicalStatus(order.status))) {
+      return { success: false, error: 'Buyurtma bosqichi o‘zgargan. Yangilang.', statusCode: 409 };
+    }
     const now = new Date().toISOString();
     order.courier_id = courierId;
     order.courierId = courierId;
@@ -9877,18 +9875,17 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi', statusCode: 404 };
 
     const order = this.db.orders[idx];
-    if (order.courier_id && order.courier_id !== courierId && order.courierId !== courierId) {
-      return { success: false, error: 'Ushbu buyurtma boshqa kuryerga biriktirilgan!', statusCode: 409 };
-    }
+    const assigned = order.courier_id || order.courierId;
     const courierCheck = this.getCourierById(courierId);
-    if (courierCheck && !this.isCourierAuthorizedForOrder(courierCheck, order)) {
-      return {
-        success: false,
-        statusCode: 403,
-        error: 'Ruxsat cheklangan (403 Forbidden): kuryer ushbu buyurtma filialiga biriktirilmagan',
-      };
+    if (!courierCheck || !this.isCourierAuthorizedForOrder(courierCheck, order)) {
+      return { success: false, error: 'Kuryer yoki filial tasdiqlanmadi', statusCode: 403 };
     }
-
+    if (assigned !== courierId) {
+      return { success: false, error: 'Buyurtma sizga biriktirilmagan', statusCode: 409 };
+    }
+    if (!['OUT_FOR_DELIVERY'].includes(toCanonicalStatus(order.status))) {
+      return { success: false, error: 'Buyurtma bosqichi o‘zgargan. Yangilang.', statusCode: 409 };
+    }
     const now = new Date().toISOString();
     order.delivered_at = now;
     order.status = 'Yetkazildi';
@@ -11207,6 +11204,11 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi' };
 
     const order = this.db.orders[idx];
+    if (!courierId || (order.courier_id || order.courierId) !== courierId ||
+        !this.isCourierAuthorizedForOrder(this.getCourierById(courierId), order) ||
+        !['COURIER_ACCEPTED', 'COURIER_GOING_TO_STORE'].includes(toCanonicalStatus(order.status))) {
+      return {success:false,error:'Kuryer yoki buyurtma bosqichi mos emas'};
+    }
     const previousStatus = order.status;
     const now = new Date().toISOString();
 
@@ -11273,6 +11275,11 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi' };
 
     const order = this.db.orders[idx];
+    if (!courierId || (order.courier_id || order.courierId) !== courierId ||
+        !this.isCourierAuthorizedForOrder(this.getCourierById(courierId), order) ||
+        !['COURIER_ARRIVED_AT_STORE'].includes(toCanonicalStatus(order.status))) {
+      return {success:false,error:'Kuryer yoki buyurtma bosqichi mos emas'};
+    }
     const previousStatus = order.status;
     const now = new Date().toISOString();
 
@@ -11379,9 +11386,16 @@ export class DatabaseEngine {
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi' };
 
     const order = this.db.orders[idx];
+    if (!courierId || (order.courier_id || order.courierId) !== courierId ||
+        !this.isCourierAuthorizedForOrder(this.getCourierById(courierId), order) ||
+        !['OUT_FOR_DELIVERY'].includes(toCanonicalStatus(order.status))) {
+      return {success:false,error:'Kuryer yoki buyurtma bosqichi mos emas'};
+    }
     const previousStatus = order.status;
     const now = new Date().toISOString();
 
+    if ((order as any).arrived_at_customer_at) return {success:true,order:this.hydrateOrder(order)};
+    (order as any).arrived_at_customer_at = now;
     order.status = 'Yetkazib berilmoqda';
     order.status_changed_at = now;
     (order as any).statusChangedAt = now;
@@ -11420,11 +11434,23 @@ export class DatabaseEngine {
   public courierCompleteDelivery(
     orderId: string,
     courierId: string
-  ): { success: boolean; order?: Order; error?: string } {
+  ): { success: boolean; order?: Order; error?: string; statusCode?: number } {
     const idx = this.db.orders.findIndex((o) => o.id === orderId || o.order_number === orderId);
     if (idx === -1) return { success: false, error: 'Buyurtma topilmadi' };
 
     const order = this.db.orders[idx];
+    const assigned = order.courier_id || order.courierId;
+    const courierCheck = this.getCourierById(courierId);
+    if (!courierCheck || !this.isCourierAuthorizedForOrder(courierCheck, order)) {
+      return { success: false, error: 'Kuryer yoki filial tasdiqlanmadi', statusCode: 403 };
+    }
+    if (assigned !== courierId) {
+      return { success: false, error: 'Buyurtma sizga biriktirilmagan', statusCode: 409 };
+    }
+    if (!['OUT_FOR_DELIVERY'].includes(toCanonicalStatus(order.status))) {
+      return { success: false, error: 'Buyurtma bosqichi o‘zgargan. Yangilang.', statusCode: 409 };
+    }
+
     const previousStatus = order.status;
     const now = new Date().toISOString();
 
@@ -11448,7 +11474,7 @@ export class DatabaseEngine {
     if (courier) {
       courier.status = 'ONLINE';
       courier.active_order_id = undefined;
-      const deliveryFee = order.delivery_fee || (order as any).deliveryFee || 15000;
+      const deliveryFee = order.delivery_fee ?? (order as any).deliveryFee ?? 0;
       if (!courier.statistics) {
         courier.statistics = {
           today: { orders_count: 0, delivered: 0, cancelled: 0, rejected: 0, total_earnings: 0, avgDeliveryMinutes: 18 },

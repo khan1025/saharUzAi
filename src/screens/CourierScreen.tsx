@@ -1,3 +1,4 @@
+import { authService } from '../services/authService';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Truck,
@@ -127,7 +128,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     if (!selectedCourier) return;
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/courier/my-orders?courierId=${selectedCourier.id}`);
+      const res = await fetch(`/api/courier/my-orders?courierId=${encodeURIComponent(selectedCourier.id)}`, {headers:authService.getAdminAuthHeaders()});
       const data = await res.json();
       if (data.success) {
         if (Array.isArray(data.orders)) {
@@ -156,7 +157,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
   const fetchAvailableOrders = async () => {
     try {
       const courierParam = selectedCourier ? `?courierId=${encodeURIComponent(selectedCourier.id)}` : '';
-      const headers: Record<string, string> = {};
+      const headers = authService.getAdminAuthHeaders();
       if (selectedCourier?.id) {
         headers['x-courier-id'] = selectedCourier.id;
       }
@@ -507,7 +508,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/orders/${encodeURIComponent(orderId)}/accept`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -537,7 +538,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/offers/${offer.id}/accept`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -560,7 +561,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/offers/${activeOfferModal.id}/reject`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({
           courierId: selectedCourier.id,
           reason: selectedRejectReason,
@@ -584,33 +585,15 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     if (!selectedCourier) return;
     try {
       // Primary: PATCH /api/orders/:id/status with canonical status COURIER_ARRIVED_AT_STORE
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'COURIER_ARRIVED_AT_STORE',
-          courierId: selectedCourier.id,
-          noteUz: 'Kuryer do‘konga yetib keldi',
-        }),
+      const res = await fetch(`/api/courier/orders/${encodeURIComponent(order.id)}/arrive-store`, {
+        method: 'POST', headers: authService.getAdminAuthHeaders(),
+        body: JSON.stringify({ courierId: selectedCourier.id }),
       });
-      let data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success) {
-        // Fallback: /api/courier/orders/:id/arrive-store
-        const fbRes = await fetch(`/api/courier/orders/${encodeURIComponent(order.id)}/arrive-store`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ courierId: selectedCourier.id }),
-        });
-        data = await fbRes.json().catch(() => null);
-      }
-
-      if (data?.success) {
-        showToast('Do‘konga yetib kelindi!', 'success');
-        fetchAssignedOrders();
-      } else {
-        showToast(data?.error || 'Statusni o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.', 'warning');
-      }
-    } catch (e: any) {
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      showToast('Do‘konga yetib keldingiz', 'success');
+      fetchAssignedOrders();
+    } catch {
       showToast('Statusni o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.', 'warning');
     }
   };
@@ -620,7 +603,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/orders/${order.id}/pickup`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -638,7 +621,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/orders/${order.id}/start-delivery`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -660,7 +643,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/orders/${order.id}/arrive-customer`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -682,7 +665,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
     try {
       const res = await fetch(`/api/courier/orders/${order.id}/delivered`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authService.getAdminAuthHeaders(),
         body: JSON.stringify({ courierId: selectedCourier.id }),
       });
       const data = await res.json();
@@ -1264,7 +1247,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
                   const isAtStore = canon === 'COURIER_ARRIVED_AT_STORE';
                   const isPickedUp = canon === 'PICKUP_CONFIRMED' || canon === 'PICKED_UP';
                   const isInTransit = canon === 'OUT_FOR_DELIVERY' || canon === 'ON_THE_WAY' || canon === 'DELIVERING';
-                  const isAtCustomer = (order.status || '').toUpperCase() === 'ARRIVED_AT_CUSTOMER' || (order.status || '').toUpperCase() === 'MIJOZ OLDIGA KELDIM';
+                  const isAtCustomer = (isInTransit && !!(order as any).arrived_at_customer_at) || (order.status || '').toUpperCase() === 'ARRIVED_AT_CUSTOMER' || (order.status || '').toUpperCase() === 'MIJOZ OLDIGA KELDIM';
 
                   return (
                     <div
@@ -1332,7 +1315,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
                         {/* Step 1: Accept Order if only assigned */}
                         {isAssigned && (
                           <button
-                            onClick={() => handleStartDelivery(order)}
+                            disabled={isClaiming === order.id} onClick={() => handleClaimOrder(order.id)}
                             className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black active:scale-95 transition-all shadow-xs"
                           >
                             Qabul qilish
@@ -1340,7 +1323,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
                         )}
 
                         {/* Step 2: Arrive at store */}
-                        {(isAccepted || isAssigned) && (
+                        {isAccepted && (
                           <button
                             onClick={() => handleArriveStore(order)}
                             className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-stone-950 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-xs"
@@ -1373,7 +1356,7 @@ export const CourierScreen: React.FC<CourierScreenProps> = ({ onBack }) => {
                         )}
 
                         {/* Step 5: Arrive at customer */}
-                        {isInTransit && (
+                        {isInTransit && !isAtCustomer && (
                           <div className="flex gap-2">
                             <button
                               onClick={() => handleArriveCustomer(order)}

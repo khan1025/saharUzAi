@@ -29,6 +29,16 @@ if(!process.env.SAHAR_SMOKE_CHILD){
     const denied=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method});
     assert.equal(denied.status,401,path);
   }
+  for(const path of ['my-orders','orders/available','orders/active']){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/courier/'+path+'?courierId=fixture');
+    assert.equal(response.status,401,path);
+  }
+  for(const step of ['accept','arrive-store','pickup','start-delivery','arrive-customer','delivered']){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/courier/orders/fixture/'+step,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({courierId:'fixture'})
+    });
+    assert.equal(response.status,401,step);
+  }
   server.close();
   console.log('PASS · bundled API /ready and separate public files');
   process.exit(0);
