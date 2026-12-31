@@ -61,6 +61,7 @@ export function reviewBooks(b:Books,day:string,net:number,count:number){
 
 type Snapshot = {
   books?:Books;
+  bridge?:{checks:number;gross:number;returned:number;differences:number}|null;
   startDate:string; endDate:string; inferredPayments:number;
   offline:{revenue:number};
   online:{realizedRevenue:number; pendingOrdersCount:number; cancelledOrdersCount:number};
@@ -83,8 +84,14 @@ export function summarize(s:Snapshot, day:string, time:string){
     Math.abs(t.realizedRevenue-off-o.realizedRevenue)>0.01 || s.inferredPayments>o.realizedRevenue)
     throw Error('Invalid snapshot');
   const delta=t.realizedRevenue-methods.reduce((a,b)=>a+b,0);
+  const b=s.bridge;
   const brief=[
     'SAHAR. '+day+(time?', Toshkent vaqti '+time:'')+'. Barcha filiallar.',
+    b===null?'Kassa 9.3.7 ma’lumotlari o‘qilmadi. Zaxirani tekshiring.':
+    b && (b.checks || b.returned || b.differences)
+      ? 'Kassa 9.3.7 alohida. Serverga kelgan cheklar '+b.checks+' ta. Yalpi '+money(b.gross)+
+        ', qaytarish '+money(b.returned)+', sof '+money(b.gross-b.returned)+'. Farqli smenalar '+b.differences+
+        ' ta. Takroriy hisobdan saqlanish uchun panel summasiga qo‘shilmadi.':'',
     s.books?reviewBooks(s.books,day,t.realizedRevenue,t.totalTransactions):'',
     t.totalTransactions>0?'Paneldagi sof savdo '+money(t.realizedRevenue)+'. Bu foyda emas.':'POS va onlayn panelda hisoblangan savdo yo‘q. Kunlik tushum tasdiqlanmagan.',
     t.totalTransactions>0?'POS savdosi '+money(off)+', onlayn '+money(o.realizedRevenue)+'.':'',
@@ -152,7 +159,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
       const key=String(n.data.eventKey), cat=String(n.data.category);
       const known=Object.hasOwn(incidentHints,key);
       if(!known && n.priority!=='HIGH' && n.priority!=='CRITICAL')continue;
-      const hint=known?incidentHints[key]:(Object.hasOwn(categories,cat)?categories[cat]:'Tizim')+' bo‘limini tekshiring.';
+      const hint=key==='POS937_DIFFERENCE'?'Kassa 9.3.7 smenasida pul farqi bor. Nazorat bo‘limini tekshiring.':known?incidentHints[key]:(Object.hasOwn(categories,cat)?categories[cat]:'Tizim')+' bo‘limini tekshiring.';
       groups.set(hint,(groups.get(hint)||0)+1);
       count++;
       if(n.priority==='CRITICAL')critical++;

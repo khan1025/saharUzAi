@@ -244,6 +244,75 @@ function mapRoleToSaharAdmin(role: string): 'ADMIN' | 'VIEWER' | 'MANAGER' | 'CA
   return 'VIEWER';
 }
 
+function refundable(state: BridgeState, sale: any, amount: number, cash: number) {
+  let remainingCash = sale.cash, other = sale.amount - sale.cash;
+  for (const r of state.refunds) {
+    if (r.sale_id !== sale.sale_id) continue;
+    remainingCash -= r.cash;
+    other -= r.amount - r.cash;
+  }
+  return remainingCash >= cash && other >= amount - cash;
+}
+
+function validRefund(r: any) {
+  return Number.isSafeInteger(r?.amount) && r.amount > 0 && Number.isSafeInteger(r.cash) &&
+    r.cash >= 0 && r.cash <= r.amount && typeof r.reason === 'string' &&
+    r.reason.trim().length > 0 && r.reason.length <= 500;
+}
+
+// Operate on a private copy until every approval and payment split is validated.
+function applyRefunds(state: BridgeState, shift: any, rows: any[], closed: boolean) {
+  for (const r of rows) {
+    if (!validRefund(r) || !Number.isSafeInteger(r.occurred) || r.occurred < shift.started ||
+        (shift.ended != null && r.occurred > shift.ended)) return 400;
+    const old = state.refunds.find(x => x.id === r.id);
+    if (old) {
+      if (old.actor !== shift.actor || old.started !== shift.started || old.sale_id !== r.saleId ||
+          old.amount !== r.amount || old.cash !== r.cash || old.occurred !== r.occurred ||
+          old.reason !== r.reason) return 409;
+      continue;
+    }
+    if (closed) return 409;
+    const approval = state.approvals.find(a => a.id === r.id && a.used_at == null &&
+      a.actor === shift.actor && a.sale_id === r.saleId && a.amount === r.amount &&
+      a.cash === r.cash && a.reason === r.reason);
+    if (!approval) return 403;
+    const sale = state.sales.find(x => x.sale_id === r.saleId && x.site_id === shift.site_id);
+    if (!sale || !refundable(state, sale, r.amount, r.cash)) return 409;
+    approval.used_at = Date.now();
+    state.refunds.push({id:r.id, actor:shift.actor, started:shift.started, sale_id:r.saleId,
+      amount:r.amount, cash:r.cash, reason:r.reason, occurred:r.occurred, received_at:approval.used_at});
+    appendAudit(state, shift.actor, 'Qaytarish', r.amount+' · '+r.id);
+  }
+  return 0;
+}
+
+export function bridgeDay(day: string) {
+  try {
+    const state = loadState();
+    const sales = state.sales.filter(x => tashkentDay(x.received_at) === day);
+    const refunds = state.refunds.filter(x => tashkentDay(x.received_at ?? x.occurred) === day);
+    const differences = state.shifts.filter(x => x.ended && tashkentDay(x.ended) === day && Number(x.difference)).length;
+    const sum = (rows:any[]) => rows.reduce((n,x) => {
+      if (!Number.isSafeInteger(x.amount) || x.amount <= 0 || !Number.isSafeInteger(n+x.amount))
+        throw Error('Invalid POS amount');
+      return n+x.amount;
+    },0);
+    return {checks:sales.length, gross:sum(sales), returned:sum(refunds), differences};
+  } catch {
+    return null;
+  }
+}
+
+export function bridgeAlerts() {
+  try {
+    return loadState().shifts.filter(x => x.ended && Number(x.difference)).map(x => ({
+      createdAt:new Date(x.last_seen ?? x.ended).toISOString(), priority:'HIGH',
+      data:{audience:'ADMIN',eventKey:'POS937_DIFFERENCE'}
+    }));
+  } catch { return []; }
+}
+
 function buildLiveData(db: any, state: BridgeState, day?: string) {
   const targetDay = day || tashkentDay();
   const branchesRaw: any[] = typeof db.getBranches === 'function' ? db.getBranches() : [];
@@ -445,7 +514,7 @@ function buildLiveData(db: any, state: BridgeState, day?: string) {
     const ms = Date.parse(s.createdAt || s.created_at || s.timestamp || '');
     return ms && tashkentDay(ms) === targetDay;
   });
-  const dayRefunds = state.refunds.filter((r) => tashkentDay(r.occurred || now) === targetDay);
+  const dayRefunds = state.refunds.filter((r) => tashkentDay(r.received_at ?? r.occurred) === targetDay);
 
   const summary = {
     checks: dayBridgeSales.length + dayOfflineSales.length,
@@ -1126,11 +1195,15 @@ export function mountSaharAdminBridge(app: Express, deps: SaharAdminBridgeDeps):
 
   app.post('/api/v1/pos/control/approve', requireBridgeAdmin, (req: Request, res: Response) => {
     const { saleId, actor, amount, cash, reason } = req.body || {};
-    if (!saleId || !actor || !(Number(amount) > 0) || Number(cash) > Number(amount) || !reason) {
+    if (!saleId || !actor || !validRefund(req.body)) {
       res.status(400).json({ error: 'Invalid approval payload' });
       return;
     }
     const state = loadState();
+    const sale = state.sales.find(x => x.sale_id === saleId);
+    const worker = state.users.find(u => u.username === actor && u.role === 'CASHIER' && u.enabled);
+    if (!sale || (worker ? worker.siteId !== sale.site_id : sale.actor !== actor) ||
+        !refundable(state,sale,amount,cash)) { res.sendStatus(409); return; }
     const id = crypto.randomUUID();
     state.approvals.push({
       id,
@@ -1247,8 +1320,21 @@ export function mountSaharAdminBridge(app: Express, deps: SaharAdminBridgeDeps):
       return;
     }
     const actor = (req as any).bridgeUser.username;
-    const state = loadState();
+    if (!Array.isArray(refunds ?? []) || (refunds?.length ?? 0) > 2000 ||
+        !Number.isSafeInteger(site) || site < 0 || !Number.isSafeInteger(started) ||
+        (ended == null ? counted != null || difference != null :
+         !Number.isSafeInteger(ended) || !Number.isSafeInteger(counted) || counted < 0 || !Number.isSafeInteger(difference))) {
+      res.sendStatus(400); return;
+    }
+    const original = loadState();
+    const state = {...original, shifts:original.shifts.map(x=>({...x})), events:[...original.events],
+      approvals:original.approvals.map(x=>({...x})), refunds:[...original.refunds]};
     let shift = state.shifts.find((s) => s.actor === actor && s.started === Number(started));
+    const closed = shift?.ended != null;
+    if (shift && (shift.site_id !== site || shift.opening !== Number(opening ?? 0) ||
+        (closed && (shift.ended !== ended || shift.counted !== counted || shift.difference !== difference)))) {
+      res.sendStatus(409); return;
+    }
     if (!shift) {
       shift = {
         actor,
@@ -1272,6 +1358,8 @@ export function mountSaharAdminBridge(app: Express, deps: SaharAdminBridgeDeps):
         appendAudit(state, actor, 'Smena yopildi', `${started} · Farq ${difference ?? 0}`);
       }
     }
+    const failure = applyRefunds(state, shift, refunds ?? [], closed);
+    if (failure) { res.sendStatus(failure); return; }
     saveState(state);
     res.json({
       started: shift.started,

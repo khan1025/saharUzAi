@@ -5,6 +5,7 @@
  * Slogan: "Sahardan arzon narxlar!"
  */
 
+import {bridgeDay,bridgeAlerts} from '../server/saharAdminBridge';
 import { db } from '../services/database';
 import { adminReports } from './adminReports';
 import { createDirector } from './director';
@@ -20,9 +21,10 @@ import { jarvisTelegramBridge } from '../server/jarvisTelegramBridge';
 
 export const director = createDirector(process.env, date => ({
   ...db.getPosDashboardReport({date}),
+  bridge:bridgeDay(date),
   books:{closings:db.getDailyClosings(), registers:db.getCashRegisterReports(), entries:db.getAccountingTransactions()}
 }),
-  id => adminBotService.isAdmin(id), fetch, Date.now, adminReports(process.env), () => db.getAppNotifications());
+  id => adminBotService.isAdmin(id), fetch, Date.now, adminReports(process.env), () => [...db.getAppNotifications(),...bridgeAlerts()]);
 
 export class TelegramWebhookService {
   /**
