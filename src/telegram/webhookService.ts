@@ -84,6 +84,16 @@ export class TelegramWebhookService {
 
       // 2. Process Incoming Messages
       if (update.message) {
+        const msg = update.message;
+        const owner = (process.env.SUPER_ADMIN_ID || process.env.SUPER_ADMIN_TELEGRAM_ID || '').trim();
+        if (trustedTelegram && /^(?:\/ai|\/muammo|\/direktor)$/i.test(msg.text?.trim() || '') &&
+            msg.chat.type === 'private' && msg.from && !msg.from.is_bot && owner && String(msg.from.id) === owner &&
+            String(msg.chat.id) === owner && adminBotService.isAdmin(owner) &&
+            (process.env.SAHAR_DIRECTOR !== 'yes' || process.env.SAHAR_OWNER_ID?.trim() !== owner)) {
+          await botService.sendMessage({chat_id:msg.chat.id,
+            text:'SAHAR AI ulanmagan. Serverda SAHAR_DIRECTOR=yes va SAHAR_OWNER_ID ni SUPER_ADMIN_ID bilan bir xil qilib sozlang. So‘ng serverni qayta ishga tushiring.'});
+          return {success:true,handled:true};
+        }
         if (trustedTelegram && await director.handle(update.message)) return {success: true, handled: true};
         return await this.handleMessage(update.message);
       }

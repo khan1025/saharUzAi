@@ -9,6 +9,7 @@ import { Toast } from './components/common/Toast';
 import { GlobalSwipeUndoToast } from './components/common/SwipeToDelete';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { AppStartupScreen } from './components/common/AppStartupScreen';
+import { SaharAdmin937Frame, SaharAdmin937Mode } from './components/common/SaharAdmin937Frame';
 
 // Primary landing & high-frequency core screens: synchronous for immediate instant render (< 0.1s)
 import { ShieldAlert } from 'lucide-react';
@@ -88,6 +89,22 @@ const MainAppContent: React.FC = () => {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState<any>('dashboard');
   const [isTelegramModalOpen, setIsTelegramModalOpen] = useState(false);
+  const [useLegacyUi, setUseLegacyUi] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('legacy') === '1';
+  });
+
+  const resolveSahar937Mode = (screen: string, moduleParam?: string): SaharAdmin937Mode => {
+    if (screen === 'cashier' || screen === 'pos' || screen === 'pos_login') return 'kassa';
+    if (screen === 'profile' && userRole === 'cashier') return 'kassa';
+    const mod = String(moduleParam || '').toLowerCase().trim().replace(/-/g, '_');
+    if (mod === 'pos' || mod === 'pos_workstation' || mod === 'universal_pos' || mod === 'cashback_pos') return 'kassa';
+    if (mod === 'pos_employees' || mod === 'kassirlar') return 'kassirlar';
+    if (mod === 'hq_targets' || mod === 'kpi') return 'kpi';
+    if (mod === 'nazorat' || mod === 'security' || mod === 'audit' || mod === 'audit_logs') return 'nazorat';
+    if (mod === 'smena' || mod === 'cashiers' || mod === 'daily_cash') return 'smena';
+    return 'home';
+  };
 
   // Hydrate authoritative Fixed SAHAR.UZ Store Origin GPS once on app startup
   useEffect(() => {
@@ -402,6 +419,47 @@ const MainAppContent: React.FC = () => {
         onRetry={retryLifecycle}
         onContinueGuest={continueAsGuest}
       />
+    );
+  }
+
+  // Full-viewport Sahar.uz 9.3.7 UI for Admin & Kassa (POS) — bypasses MobileFrame
+  const isStaffAdminScreen = currentScreen === 'admin_engine' || currentScreen === 'warehouse';
+  const isStaffPosScreen =
+    currentScreen === 'cashier' ||
+    currentScreen === 'pos' ||
+    currentScreen === 'pos_login' ||
+    (currentScreen === 'profile' && !viewAsCustomer && userRole === 'cashier');
+  const hasAdminAccess = isAdminRole || isSuperAdmin || userRole === 'admin' || userRole === 'super_admin';
+  const hasPosAccess = hasAdminAccess || userRole === 'cashier';
+
+  const hasReceiptOrPaymentOverride =
+    typeof window !== 'undefined' &&
+    (window.location.pathname.startsWith('/payment/result') ||
+      window.location.pathname.startsWith('/receipt-transfer/') ||
+      window.location.hash.startsWith('#/receipt/') ||
+      new URLSearchParams(window.location.search).has('receipt_token'));
+
+  if (
+    !useLegacyUi &&
+    !hasReceiptOrPaymentOverride &&
+    ((isStaffAdminScreen && hasAdminAccess) || (isStaffPosScreen && hasPosAccess))
+  ) {
+    const mode = resolveSahar937Mode(currentScreen, screenParams?.module);
+    return (
+      <>
+        <SaharAdmin937Frame
+          mode={mode}
+          onExit={() => {
+            if (isStaffPosScreen && currentScreen === 'profile' && userRole === 'cashier') {
+              setViewAsCustomer(true);
+            } else {
+              navigate('home');
+            }
+          }}
+          onOpenLegacy={() => setUseLegacyUi(true)}
+        />
+        <Toast />
+      </>
     );
   }
 

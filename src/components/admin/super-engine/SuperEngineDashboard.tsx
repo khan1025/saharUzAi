@@ -171,6 +171,55 @@ export const SuperEngineDashboard: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Sahar Admin 9.3.7 — Updated Dashboards & Cashier Launcher */}
+      <div className="bg-gradient-to-r from-red-600/10 via-amber-500/10 to-emerald-500/10 dark:from-red-950/40 dark:via-slate-900 dark:to-emerald-950/30 border border-red-200/80 dark:border-red-900/50 rounded-2xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">
+              9.3.7 YANGI
+            </span>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              Sahar Admin 9.3.7 — Yangilangan Dashboard va Kassa
+            </h3>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            Kassirlar savdosi, smena ochish/yopish (kupyura sanash), KPI va real-vaqt Kassa xavfsizligi monitoringi.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/sahar-admin"
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold transition-colors"
+          >
+            Boshqaruv paneli
+          </a>
+          <a
+            href="/sahar-admin/kassa"
+            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+          >
+            Kassirlar savdosi
+          </a>
+          <a
+            href="/sahar-admin/kpi"
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+          >
+            KPI
+          </a>
+          <a
+            href="/sahar-admin/smena"
+            className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
+          >
+            Smena (Kupyura)
+          </a>
+          <a
+            href="/sahar-admin/nazorat"
+            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors"
+          >
+            Kassa xavfsizligi
+          </a>
+        </div>
+      </div>
+
       {/* 2. Global Filter Bar */}
       <SuperEngineGlobalFilterBar filter={filter} onChange={onFilterChange} showTopLimit={false} />
 

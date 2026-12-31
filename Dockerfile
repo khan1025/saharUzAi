@@ -23,6 +23,7 @@ COPY --from=web-build /app/dist dist
 COPY --from=web-build /app/build/server.cjs build/server.cjs
 COPY --from=web-build /app/public public
 COPY --from=web-build /app/sahar-admin/automation sahar-admin/automation
+COPY --from=web-build /app/sahar-admin/src/main/resources/static/index.html sahar-admin/src/main/resources/static/index.html
 COPY package.json firebase-applet-config.json ./
 RUN mkdir -p data logs src/data /state && chown node:node data logs src/data /state
 USER node

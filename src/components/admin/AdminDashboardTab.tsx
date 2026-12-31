@@ -54,6 +54,49 @@ export const AdminDashboardTab: React.FC<AdminDashboardTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Sahar Admin 9.3.7 Quick Access */}
+      <div className="bg-gradient-to-r from-red-50 via-amber-50 to-emerald-50 dark:from-red-950/40 dark:via-zinc-900 dark:to-emerald-950/30 border border-red-200 dark:border-red-900/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-black uppercase">
+              9.3.7 YANGI
+            </span>
+            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              Yangilangan Sahar Admin &amp; Kassa
+            </span>
+          </div>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+            Kassirlar savdosi, KPI, smena (kupyura sanash) va kassa xavfsizligi paneli.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/sahar-admin"
+            className="px-3 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold hover:opacity-90 transition-opacity"
+          >
+            Dashboard
+          </a>
+          <a
+            href="/sahar-admin/kassa"
+            className="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition-colors"
+          >
+            Kassa
+          </a>
+          <a
+            href="/sahar-admin/kpi"
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors"
+          >
+            KPI
+          </a>
+          <a
+            href="/sahar-admin/nazorat"
+            className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors"
+          >
+            Xavfsizlik
+          </a>
+        </div>
+      </div>
+
       {/* Top Metrics Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {/* Today's Sales */}

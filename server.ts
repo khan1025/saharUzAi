@@ -153,6 +153,7 @@ import {
   mergeSuperAdminNotificationSettings,
 } from './src/config/superAdminNotificationConfig';
 import { db } from './src/services/database';
+import { mountSaharAdminBridge } from './src/server/saharAdminBridge';
 import { searchEngine } from './src/services/searchEngine';
 import { pricingService } from './src/services/pricingService';
 import { referralService } from './src/services/referralService';
@@ -29958,6 +29959,16 @@ status: SUCCESS`);
       else if (filePath.endsWith('.wav')) res.setHeader('Content-Type', 'audio/wav');
     },
   }));
+
+  // Mount updated Sahar Admin 9.3.7 Dashboard & Kassa/Smena/KPI/Watch937
+  mountSaharAdminBridge(app, {
+    db,
+    authenticateStaffRequest,
+    verifyPassword,
+    getSuperAdminLogin: getAuthoritativeSuperAdminLogin,
+    getSuperAdminTelegramId: getAuthoritativeSuperAdminTelegramId,
+    getSuperAdminPasswordHash,
+  });
 
   if (process.env.SAHAR_TEST_APP_ONLY === '1') {
     return app;

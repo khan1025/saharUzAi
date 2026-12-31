@@ -10,7 +10,7 @@ test('main bot routes private director messages, isolates sales and keeps chat r
     if (url.startsWith('https://generativelanguage.googleapis.com/'))
       return Response.json({candidates:[{content:{parts:[{text:'Sinov javobi'}]}}]});
     assert.equal(url,'https://api.telegram.org/botfixture/sendMessage');
-    const body=options.body as FormData;
+    const body=typeof options.body==='string'?new Map(Object.entries(JSON.parse(options.body))):options.body as FormData;
     destinations.push(String(body.get('chat_id')));
     messages.push(String(body.get('text')));
     return Response.json({ok:true});
@@ -33,5 +33,10 @@ test('main bot routes private director messages, isolates sales and keeps chat r
   await new Promise(resolve=>setImmediate(resolve));
   assert.ok(messages.some(s=>s.includes('Sinov javobi')),JSON.stringify(messages));
   await send('/yopish');
+  process.env.SAHAR_DIRECTOR='no';
+  await send('/ai');
+  assert.match(messages.at(-1)!,/SAHAR_DIRECTOR/);
+  await send('/muammo');
+  assert.match(messages.at(-1)!,/SAHAR_OWNER_ID/);
   assert.deepEqual([...new Set(destinations)],['777']);
 });

@@ -42,6 +42,15 @@ test('Mini App checkout → Click → courier → owner report through HTTP',asy
     assert.equal(res.status,expected,path+' '+text.slice(0,240));
     return JSON.parse(text);
   }
+  for (const mode of ['home','kassa','smena','kpi','nazorat','kassirlar']){
+    const url='http://127.0.0.1:'+addr.port+'/sahar-admin'+(mode==='home'?'':'/'+mode);
+    const result=await localFetch(url);
+    assert.equal(result.status,200,mode);
+    const page=await result.text();
+    assert.ok(page.includes('var MODE="'+mode+'"'),mode);
+    assert.equal(page.split('id="sahar-push-layout-fix"').length,2);
+  }
+  await request('v1/live-bootstrap',undefined,{},401);
   const customer=miniAppHeaders(12345),driver=miniAppHeaders(12346);
   assert.deepEqual(await request('payments/methods'),{methods:['click']});
   const product=db.getProducts().find(p=>!p.has_variants && !p.variants?.length && p.price>0 && (p.stock_quantity??p.stockQuantity??0)>=2)!;

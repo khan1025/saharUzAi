@@ -195,7 +195,10 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
         method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
         headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml',
           'X-Microsoft-OutputFormat':'audio-16khz-32kbitrate-mono-mp3','User-Agent':'SaharDirector'},
-        body:'<speak version="1.0" xml:lang="uz-UZ"><voice name="uz-UZ-MadinaNeural">'+report+'</voice></speak>'
+        body:
+          '<speak version="1.0" xml:lang="uz-UZ"><voice name="uz-UZ-MadinaNeural">' +
+          report.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;') +
+          '</voice></speak>'
       });
       if(!res.ok||!/^audio\//i.test(res.headers.get('content-type')||''))throw Error();
       const audio=await res.blob();

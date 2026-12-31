@@ -142,6 +142,20 @@ export const CashierDashboardScreen: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <a
+              href="/sahar-admin/kassa"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-bold text-white transition-colors"
+              title="Yangilangan Kassa 9.3.7"
+            >
+              <span>Kassa 9.3.7</span>
+            </a>
+            <a
+              href="/sahar-admin/smena"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white transition-colors"
+              title="Smena ochish/yopish (Kupyura sanash)"
+            >
+              <span>Smena</span>
+            </a>
             <button
               onClick={handleRefresh}
               disabled={isRefreshing}
