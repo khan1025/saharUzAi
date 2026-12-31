@@ -2050,6 +2050,8 @@ export type ReorderItemStatus =
   | 'deleted';
 
 export interface ReorderItemAnalysis {
+  variantId?: string;
+  variantName?: string;
   productId: string;
   originalName: string;
   originalPrice: number;

@@ -1,3 +1,4 @@
+import { reorderKey } from '../utils/storeBasket';
 import React, { useState, useEffect } from 'react';
 import {
   RotateCcw,
@@ -61,6 +62,8 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
 
     let isMounted = true;
     setLoading(true);
+    setValidation(null);
+    setSelectedIds([]);
 
     reorderService
       .validateReorder(orderId, customer.id)
@@ -74,8 +77,8 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
 
         val.items.forEach((item) => {
           if (item.isAvailable && item.adjustedQuantity > 0) {
-            initialSelected.push(item.productId);
-            initialQuantities[item.productId] = item.adjustedQuantity;
+            initialSelected.push(reorderKey(item));
+            initialQuantities[reorderKey(item)] = item.adjustedQuantity;
           }
         });
 
@@ -108,7 +111,7 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
     if (!validation) return;
     const allAvailable = validation.items
       .filter((i) => i.isAvailable && i.adjustedQuantity > 0)
-      .map((i) => i.productId);
+      .map(reorderKey);
     setSelectedIds(allAvailable);
   };
 
@@ -151,6 +154,7 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
 
         refreshCart();
         onClose();
+        navigate('cart');
         if (onReorderSuccess) {
           onReorderSuccess(result.addedCount);
         }
@@ -166,8 +170,8 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
 
   // Calculate live selected total
   const calculatedSubtotal = validation?.items.reduce((sum, item) => {
-    if (selectedIds.includes(item.productId) && item.isAvailable) {
-      const qty = quantities[item.productId] || item.adjustedQuantity || 1;
+    if (selectedIds.includes(reorderKey(item)) && item.isAvailable) {
+      const qty = quantities[reorderKey(item)] || item.adjustedQuantity || 1;
       return sum + item.currentPrice * qty;
     }
     return sum;
@@ -331,14 +335,14 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
               {/* Items List */}
               <div className="space-y-2.5 divide-y divide-stone-100">
                 {validation.items.map((item) => {
-                  const isSelected = selectedIds.includes(item.productId);
+                  const isSelected = selectedIds.includes(reorderKey(item));
                   const isAvailable = item.isAvailable && item.status !== 'out_of_stock' && item.status !== 'deleted';
-                  const currentQty = quantities[item.productId] || item.adjustedQuantity || 1;
+                  const currentQty = quantities[reorderKey(item)] || item.adjustedQuantity || 1;
                   const itemTotal = item.currentPrice * currentQty;
 
                   return (
                     <div
-                      key={item.productId}
+                      key={reorderKey(item)}
                       className={`pt-2.5 first:pt-0 flex items-start gap-3 transition-opacity ${
                         !isAvailable ? 'opacity-50' : ''
                       }`}
@@ -347,7 +351,7 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
                       <button
                         type="button"
                         disabled={!isAvailable}
-                        onClick={() => toggleItemSelection(item.productId)}
+                        onClick={() => toggleItemSelection(reorderKey(item))}
                         className={`mt-1 w-5 h-5 rounded-lg flex items-center justify-center border transition-all ${
                           isSelected && isAvailable
                             ? 'bg-red-600 border-red-600 text-white shadow-2xs'
@@ -381,10 +385,11 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
                       {/* Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-1">
-                          <h4 className="text-xs font-bold text-stone-900 line-clamp-1">
+                          <h4 className="text-xs font-bold text-stone-900 line-clamp-2">
                             {language === 'uz'
                               ? item.currentProduct?.name_uz || item.originalName
                               : item.currentProduct?.name_ru || item.originalName}
+                            {item.variantName && <span className="block text-stone-600">{item.variantName}</span>}
                           </h4>
                           <span className="text-xs font-bold text-stone-900 whitespace-nowrap">
                             {formatMoney(itemTotal)}
@@ -448,7 +453,7 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
                             <div className="flex items-center gap-1.5 bg-stone-100 p-0.5 rounded-xl border border-stone-200">
                               <button
                                 type="button"
-                                onClick={() => handleQuantityChange(item.productId, -1, item.currentStock)}
+                                onClick={() => handleQuantityChange(reorderKey(item), -1, item.currentStock)}
                                 className="w-6 h-6 rounded-lg bg-white text-stone-700 hover:bg-stone-50 flex items-center justify-center shadow-2xs font-bold text-xs"
                               >
                                 <Minus className="w-3 h-3" />
@@ -459,7 +464,7 @@ export const ReorderModal: React.FC<ReorderModalProps> = ({
                               <button
                                 type="button"
                                 disabled={currentQty >= item.currentStock}
-                                onClick={() => handleQuantityChange(item.productId, 1, item.currentStock)}
+                                onClick={() => handleQuantityChange(reorderKey(item), 1, item.currentStock)}
                                 className="w-6 h-6 rounded-lg bg-white text-stone-700 hover:bg-stone-50 flex items-center justify-center shadow-2xs font-bold text-xs disabled:opacity-30"
                               >
                                 <Plus className="w-3 h-3" />

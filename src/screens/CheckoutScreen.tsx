@@ -746,6 +746,7 @@ export const CheckoutScreen: React.FC = () => {
         setIsSubmitting(false);
         isSubmittingRef.current = false;
         navigate('order_confirmation', {
+          placedNow: true,
           orderId: createdOrder.id,
           orderNumber: createdOrder.order_number || createdOrder.orderNumber,
         });

@@ -1,3 +1,4 @@
+import { reorderKey, reorderPack } from '../utils/storeBasket';
 /**
  * SAHAR.UZ Relational Database Layer
  * "Sahardan arzon narxlar!"
@@ -7647,11 +7648,8 @@ export class DatabaseEngine {
     }
 
     // 1. Security check: Customer ownership validation
-    if (
-      targetOrder.customer_id &&
-      targetOrder.customer_id !== resolvedCustomerId &&
-      resolvedCustomerId !== 'cust-1' // allow default session demo
-    ) {
+    const owner = targetOrder.customer_id || targetOrder.customerId;
+    if (!owner || (owner !== resolvedCustomerId && !this.getCustomerMatches(resolvedCustomerId).has(owner))) {
       return {
         valid: false,
         orderId,
@@ -7690,7 +7688,7 @@ export class DatabaseEngine {
       };
     }
 
-    if (targetOrder.status !== 'Yetkazildi') {
+    if (!['DELIVERED', 'COMPLETED'].includes(toCanonicalStatus(targetOrder.status))) {
       return {
         valid: false,
         orderId,
@@ -7745,12 +7743,13 @@ export class DatabaseEngine {
         continue;
       }
 
-      const currentStock = liveProduct.stock_quantity !== undefined ? liveProduct.stock_quantity : (liveProduct.stockQuantity !== undefined ? liveProduct.stockQuantity : 100);
-      const isAvailable = Boolean(liveProduct.is_available !== false && currentStock > 0);
-      const currentPrice = liveProduct.price;
+      const pack = reorderPack(liveProduct, item);
+      const currentStock = pack.stock;
+      const isAvailable = currentStock > 0;
+      const currentPrice = pack.price ?? originalPrice;
       const hasPriceChanged = currentPrice !== originalPrice;
       const priceDifference = currentPrice - originalPrice;
-      const isDiscounted = Boolean(liveProduct.old_price && liveProduct.price < liveProduct.old_price);
+      const isDiscounted = Boolean(pack.old && currentPrice < pack.old);
 
       let status: ReorderItemAnalysis['status'] = 'available';
       let adjustedQuantity = originalQuantity;
@@ -7780,6 +7779,8 @@ export class DatabaseEngine {
 
       itemAnalyses.push({
         productId: liveProduct.id,
+        variantId: pack.variantId,
+        variantName: pack.variantName,
         originalName,
         originalPrice,
         originalQuantity,
@@ -7825,7 +7826,7 @@ export class DatabaseEngine {
     const resolvedCustomerId = customerId || this.getActiveCustomerId();
 
     const validation = this.validateReorder(orderId, resolvedCustomerId);
-    if (!validation.isEligible) {
+    if (!validation.isEligible || !validation.valid) {
       return {
         success: false,
         addedCount: 0,
@@ -7838,11 +7839,7 @@ export class DatabaseEngine {
       };
     }
 
-    // If replace mode, clear current customer cart first
-    if (mode === 'replace') {
-      this.clearCart(resolvedCustomerId);
-    }
-
+    let replacePending = mode === 'replace';
     const warnings: string[] = [];
     let addedCount = 0;
     let unavailableCount = 0;
@@ -7850,8 +7847,8 @@ export class DatabaseEngine {
 
     // Filter items to reorder
     const itemsToProcess = validation.items.filter((item) => {
-      if (selectedProductIds && selectedProductIds.length > 0) {
-        return selectedProductIds.includes(item.productId);
+      if (selectedProductIds !== undefined) {
+        return Array.isArray(selectedProductIds) && selectedProductIds.includes(reorderKey(item));
       }
       return item.selected;
     });
@@ -7869,18 +7866,13 @@ export class DatabaseEngine {
         continue;
       }
 
-      const currentStock = liveProduct.stock_quantity !== undefined ? liveProduct.stock_quantity : 100;
-      let requestedQty = customQuantities[item.productId] !== undefined
-        ? customQuantities[item.productId]
-        : item.adjustedQuantity;
-
-      if (requestedQty <= 0) continue;
-
-      // Existing item in cart
-      const currentCart = this.getCartItems(resolvedCustomerId);
-      const existingInCart = currentCart.find((ci) => ci.productId === item.productId || ci.product_id === item.productId);
-      const currentCartQty = existingInCart ? existingInCart.quantity : 0;
-
+      const currentStock = item.currentStock;
+      const requestedQty = customQuantities[reorderKey(item)] ?? item.adjustedQuantity;
+      if (!Number.isFinite(requestedQty) || requestedQty <= 0) continue;
+      const existingInCart = this.getCartItems(resolvedCustomerId).find(ci =>
+        (ci.product_id || ci.productId) === item.productId &&
+        (ci.variant_id || ci.variantId || undefined) === item.variantId);
+      const currentCartQty = mode === 'merge' ? existingInCart?.quantity ?? 0 : 0;
       let finalQty = requestedQty;
       if (mode === 'merge') {
         finalQty = currentCartQty + requestedQty;
@@ -7892,9 +7884,13 @@ export class DatabaseEngine {
         warnings.push(`"${liveProduct.name_uz}" mahsulotidan omborda faqat ${currentStock} ta qolgan, savat miqdori moslashtirildi.`);
       }
 
-      if (finalQty <= 0) continue;
+      if (finalQty <= currentCartQty) continue;
+      if (replacePending) {
+        this.clearCart(resolvedCustomerId);
+        replacePending = false;
+      }
 
-      this.setCartItemQuantity(resolvedCustomerId, liveProduct.id, finalQty);
+      this.setCartItemQuantity(resolvedCustomerId, liveProduct.id, finalQty, item.variantId);
       addedCount += 1;
 
       if (item.hasPriceChanged) {

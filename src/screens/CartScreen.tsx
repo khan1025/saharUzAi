@@ -1,3 +1,6 @@
+import { basketSavings, suggestForBasket } from '../utils/storeBasket';
+import { ProductCard } from '../components/product/ProductCard';
+import { toCanonicalStatus } from '../types';
 import { StoreImage } from '../components/common/StoreImage';
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
@@ -27,7 +30,7 @@ import {
 
 export const CartScreen: React.FC = () => {
   const {
-    cart,
+    cart, products, orders, repeatOrder,
     addToCart,
     updateCartQuantity,
     removeFromCart,
@@ -88,7 +91,13 @@ export const CartScreen: React.FC = () => {
   };
 
   // Free delivery percentage progress
-  const progressPercent = Math.min(100, Math.round((subtotal / freeDeliveryThreshold) * 100));
+  const progressPercent = isFreeDelivery ? 100 : freeDeliveryThreshold > 0
+    ? Math.min(99, Math.floor((subtotal / freeDeliveryThreshold) * 100)) : 0;
+  const suggestions = React.useMemo(() => suggestForBasket(cart,products), [cart,products]);
+  const saved = basketSavings(cart);
+  const lastOrder = orders.filter(o => (o.customer_id || o.customerId) === customer.id &&
+    ['DELIVERED','COMPLETED'].includes(toCanonicalStatus(o.status)))
+    .sort((a,b)=>Date.parse(b.created_at || b.createdAt) - Date.parse(a.created_at || a.createdAt))[0];
 
   if (cart.length === 0) {
     return (
@@ -120,6 +129,10 @@ export const CartScreen: React.FC = () => {
             </p>
           </div>
 
+          {lastOrder && <button type="button" className="min-h-11 rounded-xl bg-[#a42140] px-5 text-sm font-bold text-white"
+            onClick={() => repeatOrder(lastOrder.id)}>
+            {language === 'uz' ? 'Oxirgi xaridni takrorlash' : 'Повторить последнюю покупку'}
+          </button>}
           <button
             id="cart-empty-catalog-btn"
             type="button"
@@ -157,10 +170,10 @@ export const CartScreen: React.FC = () => {
           </div>
 
           {/* Progress bar */}
-          <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+          <div role="progressbar" aria-label={language === 'uz' ? 'Bepul yetkazish' : 'Бесплатная доставка'} aria-valuenow={progressPercent} className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
             <div
-              className="h-full bg-linear-to-r from-red-500 to-amber-500 rounded-full transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
+              className="h-full bg-linear-to-r from-[#a42140] to-[#ce9839] rounded-full origin-left motion-safe:transition-transform duration-300"
+              style={{ transform: `scaleX(${progressPercent / 100})` }}
             />
           </div>
         </div>
@@ -238,7 +251,7 @@ export const CartScreen: React.FC = () => {
                           <Minus className="w-3 h-3" />
                         </button>
                         <span className="w-6 text-center text-xs font-black text-stone-900 dark:text-white">
-                          {item.quantity}
+                          <span key={item.quantity} className="block store-price-update">{item.quantity}</span>
                         </span>
                         <button
                           onClick={() => updateCartQuantity(item.productId, item.quantity + 1, item.variantId)}
@@ -268,6 +281,10 @@ export const CartScreen: React.FC = () => {
           })}
         </div>
 
+        {saved > 0 && <div role="status" className="flex justify-between items-center gap-2 bg-[#fdf5df] text-[#74440d] rounded-2xl px-4 py-3 text-xs">
+          <span>{language === 'uz' ? 'Mahsulot chegirmalaridan tejaysiz' : 'Экономия на скидках'}</span>
+          <strong className="tabular-nums shrink-0">{formatMoney(saved)}</strong>
+        </div>}
         {/* Dynamic Cashback Info Banner */}
         {cashbackRate > 0 && estimatedCashback > 0 && (
           <div className="bg-linear-to-r from-amber-50 to-orange-50 border border-amber-200/90 rounded-2xl p-3 flex items-center justify-between text-xs shadow-2xs">
@@ -532,6 +549,12 @@ export const CartScreen: React.FC = () => {
             </div>
           </div>
         </div>
+        {!!suggestions.length && <section aria-labelledby="basket-ideas">
+          <h2 id="basket-ideas" className="mb-3 text-sm font-bold">{language === 'uz' ? 'Savatingizga mos' : 'Подойдёт к покупкам'}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {suggestions.map(product => <ProductCard key={product.id} product={product}/>)}
+          </div>
+        </section>}
       </main>
 
       {/* Clear Cart Confirmation Modal */}

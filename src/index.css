@@ -375,3 +375,18 @@ input.pos-dark-input:-webkit-autofill:active {
   .sahar-card:hover .sahar-photo img {transform:scale(1.045)}
   .sahar-action>button:hover {background:#a42140;color:#fff}
 }
+
+@keyframes sahar-confirm-ring {
+  from {opacity:.25; transform:scale(.8)}
+  70% {transform:scale(1.04)}
+  to {opacity:1; transform:scale(1)}
+}
+@keyframes sahar-confirm-mark {from{stroke-dashoffset:26}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference) {
+  .sahar-store-home .sahar-card:nth-child(-n+6) {animation:sahar-store-reveal .16s ease-out backwards}
+  .sahar-store-home .sahar-card:nth-child(2) {animation-delay:30ms}
+  .sahar-store-home .sahar-card:nth-child(3) {animation-delay:50ms}
+  .sahar-store-home .sahar-card:nth-child(4) {animation-delay:70ms}
+  .sahar-confirm,[aria-current="step"] {animation:sahar-confirm-ring .24s ease-out}
+  .sahar-confirm svg path {stroke-dasharray:26;animation:sahar-confirm-mark .21s ease-out .07s backwards}
+}

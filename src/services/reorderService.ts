@@ -34,22 +34,18 @@ class ReorderService {
         headers: {
           'Content-Type': 'application/json',
           'x-customer-id': activeCustomerId,
+          ...authService.getCustomerAuthHeaders(),
         },
         body: JSON.stringify({ customerId: activeCustomerId }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.validation) {
-          return data.validation;
-        }
-      }
-    } catch (e) {
-      console.warn('[ReorderService] Network fallback to local database engine', e);
+      const data = await res.json();
+      if (res.ok && data.success && data.validation) return data.validation;
+      throw new Error(data.error || 'Buyurtmani tekshirib bo‘lmadi');
+    } catch (error) {
+      if (typeof window === 'undefined') return db.validateReorder(orderId, customerId);
+      throw error;
     }
-
-    // Fallback to database engine
-    return db.validateReorder(orderId, customerId);
   }
 
   /**
@@ -74,6 +70,7 @@ class ReorderService {
         headers: {
           'Content-Type': 'application/json',
           'x-customer-id': activeCustomerId,
+          ...authService.getCustomerAuthHeaders(),
         },
         body: JSON.stringify({
           ...payload,
@@ -81,31 +78,27 @@ class ReorderService {
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          // Track completed
-          this.trackEvent('reorder_cart_added', {
-            orderId: payload.orderId,
-            addedCount: data.result.addedCount,
-          });
-
-          // Sync database locally
-          db.executeReorder(payload);
-          return data.result;
+      const data = await res.json();
+      if (!res.ok || !data.result) throw new Error(data.error || 'Savat yangilanmadi');
+      const result: ReorderResult = data.result;
+      if (result.success) {
+        // Mirror the accepted basket, never add the previous order twice.
+        if (!Array.isArray(result.cart) || !result.cart.length ||
+          result.cart.some(line => !db.getProductById(line.product_id || line.productId || ''))) {
+          throw new Error('Mahsulotlarni yangilang va savatni tekshiring');
         }
+        db.clearCart(activeCustomerId);
+        for (const line of result.cart) {
+          db.setCartItemQuantity(activeCustomerId, (line.product_id || line.productId)!,
+            line.quantity, line.variant_id || line.variantId);
+        }
+        this.trackEvent('reorder_cart_added', { orderId: payload.orderId, addedCount: result.addedCount });
       }
-    } catch (e) {
-      console.warn('[ReorderService] Network fallback to local execution', e);
+      return result;
+    } catch (error) {
+      if (typeof window === 'undefined') return db.executeReorder(payload);
+      throw error;
     }
-
-    // Direct database engine execution
-    const result = db.executeReorder(payload);
-    this.trackEvent('reorder_cart_added', {
-      orderId: payload.orderId,
-      addedCount: result.addedCount,
-    });
-    return result;
   }
 
   /**

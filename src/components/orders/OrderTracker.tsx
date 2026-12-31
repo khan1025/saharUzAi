@@ -1,3 +1,4 @@
+import { useSupportPhone } from '../../hooks/useSupportPhone';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ClipboardCheck,
@@ -112,6 +113,7 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
   compact = false,
   onOrderUpdated,
 }) => {
+  const { cleanSupportPhone } = useSupportPhone();
   const [currentOrder, setCurrentOrder] = useState<Order>(initialOrder);
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [isRealtimeActive, setIsRealtimeActive] = useState(false);
@@ -123,11 +125,26 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
 
   // Real-time synchronization via SSE & WebSocket (Section 5)
   useEffect(() => {
-    if (!currentOrder?.id) return;
+    if (!currentOrder?.id || ['CANCELLED','DELIVERED','COMPLETED','REFUNDED'].includes(toCanonicalStatus(currentOrder.status))) return;
+    let polling = false;
+    setIsRealtimeActive(false);
 
     let sse: EventSource | null = null;
     let ws: WebSocket | null = null;
     let isMounted = true;
+
+    let latest = currentOrder;
+    const acceptUpdate = (next?: Order) => {
+      if (!isMounted || !next?.status || next.id !== latest.id) return;
+      const statusChanged = next.status !== latest.status;
+      const fields = ['estimatedDeliveryTime', 'deliveryTimeSlot', 'deliverySlotLabel',
+        'courier_phone', 'assigned_courier_phone', 'courierPhone', 'courier_name', 'courierName'] as const;
+      if (!statusChanged && !fields.some(k => k in next && Reflect.get(next,k) !== Reflect.get(latest,k))) return;
+      if (statusChanged) haptic.notification('success');
+      latest = { ...latest, ...next };
+      setCurrentOrder(latest);
+      onOrderUpdated?.(latest);
+    };
 
     // 1. Authenticated customer-scoped Server-Sent Events listener (strict order isolation)
     try {
@@ -146,18 +163,7 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
       sse.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          const isTarget =
-            data.orderId === currentOrder.id ||
-            (data.orderNumber && (data.orderNumber === currentOrder.order_number || data.orderNumber === (currentOrder as any).orderNumber));
-          if (
-            isTarget &&
-            data.order &&
-            data.order.status !== currentOrder.status
-          ) {
-            haptic.notification('success');
-            setCurrentOrder(data.order);
-            onOrderUpdated?.(data.order);
-          }
+          acceptUpdate(data.order);
         } catch {
           // Ignore parse errors
         }
@@ -184,17 +190,8 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
-          const isTarget =
-            msg.orderId === currentOrder.id ||
-            (msg.orderNumber && (msg.orderNumber === currentOrder.order_number || msg.orderNumber === (currentOrder as any).orderNumber));
-          if (
-            (msg.type === 'order_status_updated' || msg.type === 'status_update') &&
-            isTarget &&
-            msg.order
-          ) {
-            haptic.notification('success');
-            setCurrentOrder(msg.order);
-            onOrderUpdated?.(msg.order);
+          if (msg.type === 'order_status_updated' || msg.type === 'status_update') {
+            acceptUpdate(msg.order);
           }
         } catch {}
       };
@@ -207,6 +204,9 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
     let intervalId: any = null;
     if (!isCompleted) {
       intervalId = setInterval(async () => {
+        if (!isMounted || document.hidden || polling) return;
+        polling = true;
+        const atStart = latest;
         try {
           const tgInitData = (window as any).Telegram?.WebApp?.initData || '';
           const res = await fetch(`/api/orders/${encodeURIComponent(currentOrder.id)}`, {
@@ -220,13 +220,9 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
           if (res.ok) {
             const data = await res.json();
             const fetched = data.order || data;
-            if (fetched && fetched.status !== currentOrder.status) {
-              haptic.notification('success');
-              setCurrentOrder(fetched);
-              onOrderUpdated?.(fetched);
-            }
+            if (latest === atStart) acceptUpdate(fetched);
           }
-        } catch {}
+        } catch {} finally { polling = false; }
       }, 6000);
     }
 
@@ -281,7 +277,8 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
 
   const statusTime = currentOrder.status_changed_at || currentOrder.updated_at || currentOrder.created_at;
 
-  const courierPhone = (currentOrder as any).courier_phone || (currentOrder as any).courierPhone || '+998707150011';
+  const phone = String(currentOrder.courier_phone || currentOrder.assigned_courier_phone || (currentOrder as any).courierPhone || '').replace(/[\s()-]/g, '');
+  const courierPhone = /^\+?\d{7,15}$/.test(phone) ? phone : undefined;
   const courierName = (currentOrder as any).courier_name || (currentOrder as any).courierName;
   const isCourierAssignedOrOnTheWay = activeTimelineIndex >= 4 && activeTimelineIndex < 6;
 
@@ -307,13 +304,13 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-heading font-black text-sm sm:text-base text-slate-900 dark:text-white tracking-tight">
+                <h3 aria-live="polite" className="font-heading font-black text-sm sm:text-base text-slate-900 dark:text-white tracking-tight">
                   {language === 'uz' ? statusDisplay.labelUz : statusDisplay.labelRu}
                 </h3>
-                {!isCancelled && !isException && activeTimelineIndex < 6 && (
+                {isRealtimeActive && !isCancelled && !isException && canonStatus !== 'REFUNDED' && activeTimelineIndex < 6 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/80 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-slate-200 dark:border-stone-700">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Jonli</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+                    <span>{language === 'uz' ? 'Jonli' : 'Онлайн'}</span>
                   </span>
                 )}
               </div>
@@ -357,7 +354,7 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
       )}
 
       {/* 3. Professional Vertical Timeline (Section 11.3) */}
-      {!isCancelled && !isException && (
+      {!isCancelled && !isException && canonStatus !== 'REFUNDED' && (
         <div className="py-2 px-1 space-y-1">
           <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-stone-500 mb-3 px-1">
             {language === 'uz' ? 'Buyurtma bosqichlari' : 'Этапы заказа'}
@@ -404,7 +401,8 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
                 <div key={step.key} className="relative flex items-start gap-3 group">
                   {/* Step Node */}
                   <div
-                    className={`absolute -left-6 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 z-10 ${stepNodeColor}`}
+                    key={isCurrent ? canonStatus : idx} aria-current={isCurrent ? 'step' : undefined}
+                    className={`absolute -left-6 w-6 h-6 rounded-full flex items-center justify-center motion-safe:transition-all duration-300 z-10 ${stepNodeColor}`}
                   >
                     {isCompleted ? (
                       <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.6]" />
@@ -543,11 +541,11 @@ export const OrderTracker: React.FC<OrderTrackerProps> = ({
       <div className="pt-2 flex items-center gap-2 flex-wrap">
         {/* Call Store Button */}
         <a
-          href="tel:+998707150011"
+          href={`tel:${cleanSupportPhone}`}
           className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-98 dark:bg-stone-800 dark:hover:bg-stone-700 text-slate-800 dark:text-stone-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all text-center"
         >
           <Store className="w-4 h-4 text-slate-600 dark:text-stone-300" />
-          <span>Do‘konga qo‘ng‘iroq</span>
+          <span>{language === 'uz' ? 'Do‘konga qo‘ng‘iroq' : 'Позвонить в магазин'}</span>
         </a>
 
         {/* Call Courier Button (only when courier is assigned or in transit) */}

@@ -47,24 +47,23 @@ export const MyOrdersScreen: React.FC = () => {
   const { supportPhone, cleanSupportPhone } = useSupportPhone();
 
   const customerOrders = React.useMemo(() => {
-    if (!customer?.id && !customer?.phone) return orders;
+    if (!customer?.id && !customer?.phone) return [];
     const cleanUserPhone = (customer?.phone || '').replace(/\D/g, '');
     const userTgId = customer?.telegram_user_id || customer?.telegramId;
 
     const matched = orders.filter((o) => {
       const orderCustId = o.customer_id || o.customerId;
-      const orderTgId = o.customer?.telegram_user_id || o.customer?.telegramId;
+      const orderTgId = o.telegram_user_id || o.customer?.telegram_user_id || o.customer?.telegramId;
       const orderPhone = (o.customerPhone || o.customer?.phone || '').replace(/\D/g, '');
 
       return (
-        orderCustId === customer.id ||
-        (userTgId && orderTgId === userTgId) ||
-        (cleanUserPhone.length >= 9 && orderPhone.length >= 9 && orderPhone.endsWith(cleanUserPhone.slice(-9)))
+        (customer.id && orderCustId === customer.id) ||
+        (userTgId && String(orderTgId) === String(userTgId)) ||
+        (!orderCustId && !orderTgId && cleanUserPhone.length >= 9 && orderPhone === cleanUserPhone)
       );
     });
 
-    // If filter yielded empty but orders exist and user just ordered, fallback to showing all orders
-    return matched.length > 0 ? matched : orders;
+    return matched;
   }, [orders, customer?.id, customer?.telegram_user_id, customer?.telegramId, customer?.phone]);
 
   const isOrderActive = (order: Order) => {

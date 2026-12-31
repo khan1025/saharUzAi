@@ -1,3 +1,4 @@
+import { exactOrder } from '../utils/storeBasket';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Header } from '../components/common/Header';
@@ -48,10 +49,14 @@ export const OrderConfirmationScreen: React.FC = () => {
     openTelegramBot,
     customer,
     t,
-    getOrderById,
     fetchOrderById,
   } = useApp();
 
+  const { supportPhone, cleanSupportPhone } = useSupportPhone();
+  const ownOrders = useMemo(() => orders.filter(o =>
+    (customer.id && (o.customer_id || o.customerId) === customer.id) ||
+    (customer.telegram_user_id && String(o.telegram_user_id) === String(customer.telegram_user_id))
+  ), [customer.id, customer.telegram_user_id, orders]);
   const [showMapModal, setShowMapModal] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
 
@@ -80,31 +85,26 @@ export const OrderConfirmationScreen: React.FC = () => {
   // Initial instant synchronous resolution if order already exists in memory or local DB
   const [lifecycle, setLifecycle] = useState<ScreenLifecycleState>(() => {
     if (targetId) {
-      const existing = getOrderById(targetId) || db.getOrderById(targetId);
+      const existing = exactOrder(ownOrders,targetId);
       if (existing) {
         return { status: 'success', order: existing };
       }
       return { status: 'loading' };
     }
-    if (orders.length > 0) {
-      return { status: 'success', order: orders[0] };
+    if (ownOrders.length > 0) {
+      return { status: 'success', order: ownOrders[0] };
     }
     return { status: 'loading' };
   });
+
+  const memoryOrder = targetId ? exactOrder(ownOrders, targetId) : ownOrders[0];
 
   // Asynchronous network synchronization with timeout safeguard
   useEffect(() => {
     let isCancelled = false;
 
-    // Check if order is already resolved in state
-    if (targetId) {
-      const memoryMatch = getOrderById(targetId) || db.getOrderById(targetId);
-      if (memoryMatch) {
-        setLifecycle({ status: 'success', order: memoryMatch });
-        return;
-      }
-    } else if (orders.length > 0) {
-      setLifecycle({ status: 'success', order: orders[0] });
+    if (memoryOrder) {
+      setLifecycle({ status: 'success', order: memoryOrder });
       return;
     }
 
@@ -127,7 +127,7 @@ export const OrderConfirmationScreen: React.FC = () => {
       }
     }, 6500);
 
-    const lookupTarget = targetId || (orders[0] ? (orders[0].id || orders[0].order_number) : '');
+    const lookupTarget = targetId;
     if (!lookupTarget) {
       clearTimeout(timeoutTimer);
       setLifecycle({ status: 'not_found' });
@@ -141,13 +141,7 @@ export const OrderConfirmationScreen: React.FC = () => {
         if (order) {
           setLifecycle({ status: 'success', order });
         } else {
-          // Check local memory and client DB before transitioning to not_found
-          const fallback = getOrderById(lookupTarget) || db.getOrderById(lookupTarget);
-          if (fallback) {
-            setLifecycle({ status: 'success', order: fallback });
-          } else {
-            setLifecycle({ status: 'not_found' });
-          }
+          setLifecycle({ status: 'not_found' });
         }
       })
       .catch((err: any) => {
@@ -167,7 +161,7 @@ export const OrderConfirmationScreen: React.FC = () => {
       isCancelled = true;
       clearTimeout(timeoutTimer);
     };
-  }, [targetId, retryNonce, fetchOrderById, getOrderById, language]);
+  }, [targetId, retryNonce, fetchOrderById, memoryOrder, language]);
 
   // 1. LOADING STATE (Guaranteed to terminate, never hangs forever)
   if (lifecycle.status === 'loading') {
@@ -356,7 +350,7 @@ export const OrderConfirmationScreen: React.FC = () => {
   const landmark = address?.landmark ? ` (Mo‘ljal: ${address.landmark})` : '';
   const formattedAddress = `${city}, ${street}, ${house}${apartment}${landmark}`;
 
-  const { supportPhone, cleanSupportPhone } = useSupportPhone();
+
 
   const recipientCustomerPhone =
     currentOrder.customerPhone ||
@@ -364,25 +358,10 @@ export const OrderConfirmationScreen: React.FC = () => {
     customer?.phone ||
     '';
 
-  const isExpress =
-    currentOrder.delivery_method === 'express_30min' ||
-    currentOrder.deliveryMethod === 'express_30min';
-
-  const deliveryTime =
-    currentOrder.estimatedDeliveryTime ||
-    currentOrder.deliveryTimeSlot ||
-    (currentOrder as any).deliverySlotLabel ||
-    (isPickup
-      ? language === 'uz'
-        ? '~15–25 daqiqa (Filialdan olib ketish)'
-        : '~15–25 мин (Самовывоз)'
-      : isExpress
-      ? language === 'uz'
-        ? '15–30 daqiqa (Super Express)'
-        : '15–30 мин (Супер Экспресс)'
-      : language === 'uz'
-      ? '25–35 daqiqa (Standart tezkor)'
-      : '25–35 мин (Стандартная доставка)');
+  const canon = toCanonicalStatus(currentOrder.status);
+  const placed = screenParams?.placedNow === true && !['CANCELLED','EXCEPTION','REFUNDED'].includes(canon);
+  const deliveryTime = currentOrder.estimatedDeliveryTime || currentOrder.deliveryTimeSlot ||
+    currentOrder.deliverySlotLabel || (language === 'uz' ? 'Vaqt aniqlanmoqda' : 'Время уточняется');
 
   const paymentMethodDisplay = (() => {
     const method = (currentOrder.payment_method || (currentOrder as any).paymentMethod || '').toLowerCase();
@@ -406,19 +385,19 @@ export const OrderConfirmationScreen: React.FC = () => {
       <main className="flex-1 px-4 py-4 space-y-4 max-w-lg mx-auto w-full">
         {/* Success Card */}
         <div className="bg-white rounded-3xl p-5 border border-stone-200 shadow-sm text-center space-y-3 relative overflow-hidden">
-          <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-inner border border-emerald-200 animate-in zoom-in-50 duration-300">
+          {placed && <div className="sahar-confirm w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-inner border border-emerald-200 animate-in zoom-in-50 duration-300">
             <CheckCircle2 className="w-9 h-9 stroke-[2.5]" />
-          </div>
+          </div>}
 
           <div className="space-y-1">
             <div className="inline-block bg-red-50 text-red-700 text-xs font-extrabold px-3 py-1 rounded-full border border-red-200">
               № {orderNumber}
             </div>
             <h2 className="text-xl font-black font-heading text-stone-900">
-              {t('orderConfirmedTitle')}!
+              {placed ? t('orderConfirmedTitle') + '!' : statusObj.label}
             </h2>
             <p className="text-xs text-stone-500 max-w-xs mx-auto">
-              {t('orderPlacedSuccessMsg')}
+              {placed ? t('orderPlacedSuccessMsg') : null}
             </p>
           </div>
 
@@ -427,14 +406,16 @@ export const OrderConfirmationScreen: React.FC = () => {
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${statusObj.bg} ${statusObj.color}`}
             >
-              <span className="w-2 h-2 rounded-full bg-current animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-current" />
               <span>{statusObj.label}</span>
             </span>
           </div>
         </div>
 
         {/* 4-Step Order Status Timeline matching Reference Screen 6 */}
-        <OrderTracker order={currentOrder} language={language} />
+        <OrderTracker key={currentOrder.id} order={currentOrder} language={language}
+          onOrderUpdated={order => setLifecycle(prev => prev.status === 'success' && prev.order.id === order.id
+            ? {status:'success', order:{...prev.order, ...order}} : prev)} />
 
         {/* Interactive Delivery Route Map & Courier Status (Only rendered when courier is on the way with active delivery) */}
         {(() => {
@@ -585,7 +566,7 @@ export const OrderConfirmationScreen: React.FC = () => {
                 const unit = formatUnit(item.unit || 'dona', language);
                 return (
                   <div
-                    key={item.productId || `item-${idx}`}
+                    key={item.id || idx}
                     className="flex items-center justify-between text-xs text-stone-800"
                   >
                     <div className="flex items-center gap-2 min-w-0">

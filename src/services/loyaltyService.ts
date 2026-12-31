@@ -43,7 +43,7 @@ export class LoyaltyService {
           id: r.id,
           customerId: r.customer_id,
           type: txType,
-          points: Math.abs(r.points),
+          points: txType === 'BONUS' ? r.points : Math.abs(r.points),
           orderId: r.reference_id,
           descriptionUz: r.description_uz || r.description,
           descriptionRu: r.description_ru || r.description,

@@ -353,7 +353,7 @@ export const HomeScreen: React.FC = () => {
         </div>
       </div>
 
-      <main className="flex-1 px-3.5 pt-3 space-y-5">
+      <main className="sahar-store-home flex-1 px-3.5 pt-3 space-y-5">
         {isSearching ? (
           <section aria-label="Qidiruv natijalari" className="relative isolate space-y-3 store-search-update">
             <div className="flex items-center justify-between pb-1 border-b border-stone-200 dark:border-stone-800">

@@ -1,3 +1,4 @@
+import { loyaltyCredit } from '../utils/storeBasket';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { PromoCodeModal } from '../components/promo/PromoCodeModal';
@@ -845,11 +846,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
       : 'Silver клиент';
 
   const displayName =
-    customer.name && customer.name !== 'Foydalanuvchi' && customer.name !== 'Telegram Foydalanuvchisi'
+    customer.name && customer.name !== 'Mehmon foydalanuvchi' && customer.name !== 'Foydalanuvchi' && customer.name !== 'Telegram Foydalanuvchisi'
       ? customer.name
       : language === 'uz'
-      ? 'Hurmatli mijoz'
-      : 'Уважаемый клиент';
+      ? 'Mehmon'
+      : 'Гость';
 
   const displayPhone =
     customer.phone && customer.phone.trim() !== '' && customer.phone.trim() !== '+998'
@@ -983,7 +984,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
         {/* 2. Red-Orange Cashback Balance Card */}
         <section
           className="rounded-3xl p-4 sm:p-5 text-white shadow-lg shadow-red-600/20 flex items-center justify-between gap-3 relative overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, #E11D48 0%, #EA580C 60%, #F59E0B 100%)' }}
+          style={{ background: 'linear-gradient(115deg,#64162e,#9d213f 68%,#ad5a37)' }}
         >
           <div className="flex items-center gap-3 min-w-0 z-10">
             <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shrink-0">
@@ -993,7 +994,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
               <div className="text-xs font-semibold text-white/90">
                 {language === 'uz' ? 'Cashback balansim' : 'Мой баланс кешбэка'}
               </div>
-              <div className="text-2xl sm:text-3xl font-heading font-black tracking-tight tabular-nums mt-0.5 truncate">
+              <div className="text-xl sm:text-2xl font-heading font-black tracking-tight tabular-nums mt-0.5 [overflow-wrap:anywhere]">
                 {loyaltyBalance.toLocaleString()}{' '}
                 <span className="text-sm font-bold">{language === 'uz' ? 'so‘m' : 'сум'}</span>
               </div>
@@ -1004,7 +1005,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
             id="profile-cashback-details-btn"
             type="button"
             onClick={() => setShowCashbackModal(true)}
-            className="shrink-0 z-10 px-3.5 py-2 rounded-full bg-white text-red-600 hover:bg-amber-50 active:scale-95 text-xs font-black shadow-sm flex items-center gap-1 transition-all cursor-pointer"
+            className="shrink-0 z-10 px-3.5 py-2 rounded-full bg-[#ffebbb] text-[#6c310f] hover:bg-amber-50 active:scale-95 text-xs font-black shadow-sm flex items-center gap-1 transition-all cursor-pointer"
           >
             <span>{language === 'uz' ? 'Batafsil' : 'Подробнее'}</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -1404,8 +1405,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
               {loyaltyTransactions && loyaltyTransactions.length > 0 ? (
                 loyaltyTransactions.map((tx: any, idx: number) => {
-                  const isCredit =
-                    tx.type === 'EARNED' || tx.type === 'CREDIT' || (tx.amount || tx.points || 0) > 0;
+                  const isCredit = loyaltyCredit(tx);
+                  const linked = tx.orderId && orders.find(o => o.id === tx.orderId &&
+                    (o.customer_id || o.customerId) === customer.id);
+                  const reason = (language === 'uz' ? tx.descriptionUz : tx.descriptionRu)
+                    || tx.description || tx.reason || (tx.type === 'EXPIRED'
+                      ? (language === 'uz' ? 'Muddati tugagan' : 'Срок истёк')
+                      : isCredit ? (language === 'uz' ? 'Keshbek olindi' : 'Начисление')
+                      : (language === 'uz' ? 'Keshbek sarflandi' : 'Списание'));
                   const amt = Math.abs(Number(tx.amount ?? tx.points ?? 0));
                   return (
                     <div
@@ -1414,8 +1421,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
                     >
                       <div className="min-w-0 pr-2">
                         <div className="font-bold text-stone-800 dark:text-stone-200 truncate">
-                          {tx.description || tx.reason || (isCredit ? 'Xarid keshbeki' : 'Keshbek sarflanishi')}
+                          {reason}
                         </div>
+                        {linked && <button type="button" className="block min-h-10 text-[#a42140] font-bold underline dark:text-rose-300"
+                          onClick={() => {setShowCashbackModal(false); navigate('order_confirmation',{orderId:linked.id});}}>
+                          {language === 'uz' ? 'Buyurtma' : 'Заказ'} № {linked.order_number || linked.orderNumber || linked.id}
+                        </button>}
                         {(tx.createdAt || tx.created_at) && (
                           <div className="text-[10px] text-stone-400 mt-0.5">
                             {new Date(tx.createdAt || tx.created_at).toLocaleDateString('uz-UZ', {
@@ -1434,7 +1445,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
                         }`}
                       >
                         {isCredit ? '+' : '-'}
-                        {amt.toLocaleString()} so‘m
+                        {amt.toLocaleString('ru-RU')} {language === 'uz' ? 'so‘m' : 'сум'}
                       </span>
                     </div>
                   );
