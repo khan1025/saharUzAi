@@ -22,7 +22,7 @@ export const director = createDirector(process.env, date => ({
   ...db.getPosDashboardReport({date}),
   books:{closings:db.getDailyClosings(), registers:db.getCashRegisterReports(), entries:db.getAccountingTransactions()}
 }),
-  id => adminBotService.isAdmin(id), fetch, Date.now, adminReports(process.env));
+  id => adminBotService.isAdmin(id), fetch, Date.now, adminReports(process.env), () => db.getAppNotifications());
 
 export class TelegramWebhookService {
   /**

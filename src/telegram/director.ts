@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto';
-import {mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, renameSync, mkdirSync, writeFileSync} from 'node:fs';
 import {join, isAbsolute} from 'node:path';
 
 type Books = {
@@ -100,7 +100,8 @@ export function summarize(s:Snapshot, day:string, time:string){
 }
 export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
   active:(id:string)=>boolean, request:typeof fetch=fetch, now:()=>number=Date.now,
-  pages?:(cmd:string,day:string,arg?:string,allowed?:()=>boolean)=>Promise<string[]>){
+  pages?:(cmd:string,day:string,arg?:string,allowed?:()=>boolean)=>Promise<string[]>,
+  notices:()=>Array<{createdAt:string;data?:Record<string,unknown>;customerId?:string;priority?:string;read?:boolean;status?:string;isArchived?:boolean}>=()=>[]){
   const id=e.SAHAR_OWNER_ID?.trim()||'';
   const allowed=()=>e.SAHAR_DIRECTOR==='yes' && /^[1-9]\d{0,15}$/.test(id) &&
     id===(e.SUPER_ADMIN_ID||e.SUPER_ADMIN_TELEGRAM_ID||'').trim() &&
@@ -125,9 +126,70 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
       {method:'POST',body:form,redirect:'error',signal:AbortSignal.timeout(15000)});
     if(!res.ok || (await res.json()).ok!==true)throw Error('Telegram');
   }
-  async function reportVoice(report:string){
+  const incidentHints:Record<string,string> = {
+    order_delayed:'Buyurtma kechikdi. Operator bilan holatini tekshiring.',
+    delivery_delayed:'Yetkazish kechikdi. Kuryer bilan bog‘laning.',
+    product_low_stock:'Mahsulot kamaydi. Ombor qoldig‘ini tekshiring.',
+    product_out_of_stock:'Mahsulot tugadi. Ta’minotni tekshiring.',
+    payment_failed:'To‘lov amalga oshmadi. Qayta undirishdan oldin bank holatini tekshiring.',
+    cash_discrepancy:'Kassada tafovut bor. Smena va cheklar bilan solishtiring.',
+    critical_api_error:'Server xatosi. Xizmatlar holatini tekshiring.',
+    system_error:'Tizim xatosi. Server jurnalini tekshiring.',
+    multiple_failed_logins:'Kirishda takroriy xatolar. Hisob xavfsizligini tekshiring.',
+    branch_daily_report_failed:'Filial hisoboti kelmadi. Sinxronlashni tekshiring.'
+  };
+  const categories:Record<string,string> = {orders:'Buyurtmalar',inventory:'Ombor',products:'Mahsulotlar',
+    finance:'Moliya',pos:'Kassa',branches:'Filiallar',customers:'Mijozlar',delivery:'Yetkazish',admins:'Jamoa',
+    reports:'Hisobotlar',system:'Tizim',security:'Xavfsizlik',ai:'SAHAR AI'};
+  // Keep customer details, raw messages and arbitrary content out of Telegram and TTS.
+  function digest(ms:number,since:number){
+    const groups=new Map<string,number>();
+    let count=0, critical=0;
+    for(const n of notices()){
+      const at=Date.parse(n.createdAt);
+      if(!Number.isFinite(at)||at<=since||at>ms||n.customerId||n.data?.audience!=='ADMIN'||n.data.isTest||
+         n.read||n.status==='read'||n.isArchived)continue;
+      const key=String(n.data.eventKey), cat=String(n.data.category);
+      const known=Object.hasOwn(incidentHints,key);
+      if(!known && n.priority!=='HIGH' && n.priority!=='CRITICAL')continue;
+      const hint=known?incidentHints[key]:(Object.hasOwn(categories,cat)?categories[cat]:'Tizim')+' bo‘limini tekshiring.';
+      groups.set(hint,(groups.get(hint)||0)+1);
+      count++;
+      if(n.priority==='CRITICAL')critical++;
+    }
+    if(!count)return '';
+    return ['SAHAR AI. O‘qilmagan muhim bildirishnomalar '+count+' ta. Shoshilinch '+critical+' ta.',
+      ...Array.from(groups,([label,n])=>n+' ta. '+label),'Tafsilotlar admin panelidagi Bildirishnomalar bo‘limida.'].join('\n');
+  }
+  const monitoring=()=>e.SAHAR_ALERTS==='text'||e.SAHAR_ALERTS==='voice';
+  let checking=false,checkAfter=0;
+  async function checkNotices(ms:number){
+    if(!monitoring()||checking||ms<checkAfter)return;
+    checking=true;
+    checkAfter=ms+60000;
+    try{
+      const dir=e.SAHAR_DIRECTOR_STATE;
+      if(!dir||!isAbsolute(dir))throw Error('Missing state');
+      mkdirSync(dir,{recursive:true,mode:0o700});
+      const file=join(dir,'owner-'+id+'-alerts.json');
+      let since=ms-86400000;
+      if(existsSync(file)){
+        const cursor=Number(readFileSync(file,'utf8'));
+        if(!Number.isSafeInteger(cursor)||cursor>ms)throw Error('Invalid alert cursor');
+        since=Math.max(since,cursor);
+      }
+      const summary=digest(ms,since);
+      if(!summary)return;
+      await telegram(summary);
+      writeFileSync(file+'.tmp',String(ms),{mode:0o600});
+      renameSync(file+'.tmp',file);
+      if(e.SAHAR_ALERTS==='voice')await reportVoice(summary,true);
+    }finally{checking=false;}
+  }
+  async function reportVoice(report:string,alreadySent=false){
+    if(!allowed())return;
     const key=e.AZURE_SPEECH_KEY, region=e.AZURE_SPEECH_REGION;
-    if(!key||!region||!/^[a-z0-9]{2,32}$/.test(region))return telegram('Ovoz sozlanmagan.\n'+report);
+    if(!key||!region||!/^[a-z0-9]{2,32}$/.test(region))return alreadySent?undefined:telegram('Ovoz sozlanmagan.\n'+report);
     try{
       const res=await request('https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1',{
         method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
@@ -139,7 +201,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
       const audio=await res.blob();
       if(!audio.size||audio.size>5000000)throw Error();
       await telegram('',audio);
-    }catch{await telegram('Ovoz yetkazilishi tasdiqlanmadi.\n'+report);}
+    }catch{if(!alreadySent)await telegram('Ovoz yetkazilishi tasdiqlanmadi.\n'+report);}
   }
   const ready=()=>e.SAHAR_PHONE==='yes' && !!e.ELEVENLABS_API_KEY && !!e.SAHAR_AGENT_ID &&
     !!e.SAHAR_TWILIO_NUMBER_ID && /^\+[1-9]\d{7,14}$/.test(e.SAHAR_OWNER_PHONE||'');
@@ -212,10 +274,16 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
   async function handle(m:Message){
     const text=m.text?.trim()||'';
     const plain=text && !text.startsWith('/') && chatting() && String(m.from?.id)===id && m.chat.type==='private';
-    const match=plain?['','chat',text]:/^\/(direktor|ai|suhbat|yopish|tozalash|ombor|aksiya|aksiya_ha|aksiya_yoq|aksiya_stop|savol|maslahat|filial|smena|jamoa|qoldiq|reja|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
+    const match=plain?['','chat',text]:/^\/(direktor|muammo|ai|suhbat|yopish|tozalash|ombor|aksiya|aksiya_ha|aksiya_yoq|aksiya_stop|savol|maslahat|filial|smena|jamoa|qoldiq|reja|kunlik|kecha|ovoz|call|tasdiq|call_bekor)(?:\s+([\s\S]*))?$/i.exec(m.text?.trim()||'');
     if(!match || e.SAHAR_DIRECTOR!=='yes')return false;
     if(m.chat.type!=='private'||m.from?.is_bot||String(m.from?.id)!==id||String(m.chat.id)!==id||!allowed())return true;
     const ms=now(), {day,time}=clock(ms), cmd=match[1].toLowerCase();
+    if(cmd==='muammo'){
+      const summary=digest(ms,ms-86400000);
+      await telegram('Oxirgi 24 soat. '+(summary||'O‘qilmagan muhim bildirishnomalar topilmadi.')+
+        '\nAvtomatik xabarlar '+(monitoring()?(e.SAHAR_ALERTS==='voice'?'matn va ovozda.':'matnda.'):'o‘chiq.'));
+      return true;
+    }
     if(cmd==='ai'){
       const configured=e.SAHAR_GEMINI==='yes' && !!e.GEMINI_API_KEY?.trim() && !!e.SAHAR_GEMINI_MODEL?.trim();
       await telegram([configured?'Gemini sozlangan · '+e.SAHAR_GEMINI_MODEL:'Gemini sozlanmagan',
@@ -248,13 +316,13 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
         const t=ticket;ticket=undefined;
         if(!t||t.day!==day||ms>=t.expires||match[2]!==t.pin)await telegram('Tasdiq yaroqsiz yoki eskirgan.');
         else await call(day,t.report);
-      }else if(cmd==='direktor')await telegram('/ai — sozlamalar holati\n/suhbat — 15 daqiqalik muloqot\n/yopish — suhbatni tugatish\n/ombor — muddat va sekin savdo\n/aksiya — Java kassasi uchun taklif\n/savol matn — Gemini’ga savol. Maxfiy ma’lumot yozmang.\n/maslahat — jamlangan savdoni Gemini tahlil qiladi\n/filial — filiallar savdosi\n/smena — ish vaqti va savdo\n/jamoa — xodimlar\n/qoldiq — kam qolgan mahsulotlar\n/reja — ertangi ishlar\n/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — telefon so‘rovi\n/call_bekor — tasdiqni bekor qilish');
+      }else if(cmd==='direktor')await telegram('/muammo — muhim bildirishnomalar\n/ai — sozlamalar holati\n/suhbat — 15 daqiqalik muloqot\n/yopish — suhbatni tugatish\n/ombor — muddat va sekin savdo\n/aksiya — Java kassasi uchun taklif\n/savol matn — Gemini’ga savol. Maxfiy ma’lumot yozmang.\n/maslahat — jamlangan savdoni Gemini tahlil qiladi\n/filial — filiallar savdosi\n/smena — ish vaqti va savdo\n/jamoa — xodimlar\n/qoldiq — kam qolgan mahsulotlar\n/reja — ertangi ishlar\n/kunlik — bugungi savdo\n/kecha — kechagi savdo\n/ovoz — ovozli hisobot\n/call — oddiy telefon raqamiga pullik qo‘ng‘iroq\n/call_bekor — tasdiqni bekor qilish');
       else if(['filial','smena','jamoa','qoldiq','ombor','aksiya','aksiya_ha','aksiya_yoq','aksiya_stop'].includes(cmd)){
         if(!pages)throw Error('No connector');
         for(const text of await pages(cmd,day,match[2]?.trim(),allowed))await telegram(text);
       }
       else if(cmd==='reja')await telegram(plan(ms));
-      else if(cmd==='call'&&!ready())await telegram('Telefon sozlanmagan. /kunlik yoki /ovoz ni tanlang.');
+      else if(cmd==='call'&&!ready())await telegram('Telegram bot shaxsiy qo‘ng‘iroq boshlay olmaydi. Ovozli hisobot uchun /ovoz ni tanlang.');
       else if(cmd==='ovoz' && ms<next)await telegram('Ovozli hisobotlar oralig‘i 60 soniya.');
       else{
         const date=cmd==='kecha'?clock(ms-86400000).day:day;
@@ -294,7 +362,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
   async function tick(){
     const ms=now(),{day,time}=clock(ms);
     if(!allowed())return;
-    const jobs:Promise<void>[]=[];
+    const jobs:Promise<void>[]=[checkNotices(ms)];
     if(time===e.SAHAR_PLAN_AT && planDay!==day){
       planDay=day;
       jobs.push((async()=>{if(claim(day+'-plan'))await telegram(plan(ms));})());
@@ -306,7 +374,7 @@ export function createDirector(e:NodeJS.ProcessEnv, read:(day:string)=>Snapshot,
     await Promise.all(jobs);
   }
   function start(){
-    if(started||e.SAHAR_DIRECTOR!=='yes'||(!e.SAHAR_VOICE_AT&&!e.SAHAR_PLAN_AT))return;
+    if(started||e.SAHAR_DIRECTOR!=='yes'||(!e.SAHAR_VOICE_AT&&!e.SAHAR_PLAN_AT&&!monitoring()))return;
     started=true;
     const run=()=>tick().catch(()=>console.error('[Director] Daily report not confirmed'));
     run();setInterval(run,15000).unref();

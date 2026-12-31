@@ -39,7 +39,7 @@ test('POS net, cancelled, full + partial refunds, inferred online',()=>{
  assert.throws(()=>summarize(d,'2026-12-31','21:00'));
  d.totals.realizedRevenue=NaN;assert.throws(()=>summarize(d,day,'21:00'));
 });
-function setup(t,pages=undefined){
+function setup(t,pages=undefined,notices=undefined){
  const dir=mkdtempSync(join(tmpdir(),'sahar-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const env={SAHAR_DIRECTOR:'yes',SAHAR_OWNER_ID:'22',SUPER_ADMIN_ID:'22',TELEGRAM_BOT_TOKEN:'test',
  SAHAR_PHONE:'yes',SAHAR_OWNER_PHONE:'+998000000000',SAHAR_TWILIO_NUMBER_ID:'n',SAHAR_AGENT_ID:'a',
@@ -53,7 +53,7 @@ function setup(t,pages=undefined){
  if(url.endsWith('sendVoice'))voice.push(o.body.get('voice'));else texts.push(o.body.get('text'));}
  return Response.json({ok:true,success:true});
  };
- const make=()=>createDirector(env,data,()=>state.active,api,()=>state.time,pages);
+ const make=()=>createDirector(env,data,()=>state.active,api,()=>state.time,pages,notices);
  const d=make();
  const send=(text,m={})=>d.handle({text,from:{id:22},chat:{id:22,type:'private'},date:state.time/1000,...m});
  const confirm=()=>texts.at(-1).match(/\/tasdiq \d{6}/)[0];
@@ -187,4 +187,21 @@ test('chat keeps three pairs only, excludes strangers and expires',async()=>{
  await send('/tozalash');await send('again');assert.equal(requests.at(-1).length,1);
  now+=900000;assert.equal(await send('late'),false);
  await send('/suhbat');await send('/yopish');assert.equal(await send('closed'),false);
+});
+test('private alerts: urgent orders, text before voice, dedup after restart, no personal data',async t=>{
+ const item={createdAt:day+'T15:45:00Z',bodyUz:'private',data:{audience:'ADMIN',eventKey:'order_delayed'}};
+ const rows=[item,{...item,read:true},{...item,customerId:'c'},{...item,isArchived:true},
+   {...item,data:{...item.data,isTest:true}},{...item,createdAt:'2025-01-01'},
+   {...item,priority:'CRITICAL',data:{audience:'ADMIN',category:'system',eventKey:'private'}}];
+ const {send,make,d,env,state,texts,voice,calls}=setup(t,undefined,()=>rows);
+ env.SAHAR_VOICE_AT='';env.SAHAR_ALERTS='voice';
+ await Promise.all([d.tick(),d.tick()]);
+ assert.equal(texts.length,1);assert.match(texts[0],/2 ta. Shoshilinch 1 ta/);
+ assert.doesNotMatch(texts[0],/private/);assert.equal(voice.length,1);
+ await make().tick();assert.equal(texts.length,1);
+ state.time+=61000;state.fail=true;
+ rows.push({...item,createdAt:new Date(state.time).toISOString()});
+ await d.tick();assert.equal(texts.length,2);assert.equal(voice.length,1);
+ await send('/muammo',{from:{id:23}});assert.equal(texts.length,2);
+ await send('/muammo');assert.match(texts[2],/3 ta/);assert.equal(calls.length,0);
 });
